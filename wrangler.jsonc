@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "moz-noticias",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-16",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "moz-noticias-db",
+      "database_id": "6dd18e60-ad53-4b49-8c99-4ed704123df4"
+    }
+  ]
+}
