@@ -569,7 +569,14 @@ async function loadArticle(slug){
         ${article.summary
           ? `<div class="article-summary">${escapeHTML(article.summary)}</div>`
           : ""}
-        <div class="article-body">${escapeHTML(article.content)}</div>
+     <div class="article-body">${escapeHTML(article.content)}</div>
+
+<section style="margin-top:40px">
+  <div class="section-title">
+    <h2>Notícias Relacionadas</h2>
+  </div>
+  <div class="news-grid" id="relatedNews"></div>
+</section>
       </article>
     `;
 
@@ -581,7 +588,12 @@ async function loadArticle(slug){
         <p>Esta notícia pode ter sido removida ou não está disponível.</p>
         <a href="/" class="back-link">← Voltar ao início</a>
       </div>
-    `;
+    `; 
+        showCards(
+      $("relatedNews"),
+      article.related || [],
+      "Ainda não existem outras notícias disponíveis."
+    );
   }
 }
 
