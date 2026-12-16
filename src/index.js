@@ -1,3 +1,4 @@
+
 const COOKIE_NAME = "moz_admin_session";
 const SESSION_SECONDS = 8 * 60 * 60;
 const PBKDF2_ITERATIONS = 100000;
@@ -61,9 +62,11 @@ async function verifyPassword(password, stored) {
     if (typeof stored !== "string") return false;
 
     const [algorithm, iterations, saltText, hashText] = stored.split("$");
+
     if (algorithm !== "pbkdf2" || !saltText || !hashText) return false;
 
     const count = Number(iterations);
+
     if (!Number.isInteger(count) || count < 1 || count > 100000) {
       return false;
     }
@@ -93,6 +96,7 @@ async function verifyPassword(password, stored) {
     if (actual.length !== expected.length) return false;
 
     let difference = 0;
+
     for (let i = 0; i < actual.length; i++) {
       difference |= actual[i] ^ expected[i];
     }
@@ -164,7 +168,11 @@ async function readSession(request, env) {
       new TextDecoder().decode(fromBase64url(payload))
     );
 
-    if (!data.id || typeof data.exp !== "number" || data.exp < Math.floor(Date.now() / 1000)) {
+    if (
+      !data.id ||
+      typeof data.exp !== "number" ||
+      data.exp < Math.floor(Date.now() / 1000)
+    ) {
       return null;
     }
 
@@ -184,6 +192,7 @@ function clearCookie() {
 
 function sameOrigin(request) {
   const origin = request.headers.get("Origin");
+
   if (!origin) return false;
 
   try {
@@ -210,6 +219,16 @@ function makeSlug(value) {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
     .slice(0, 140);
+}
+
+async function validateCategory(env, categoryId) {
+  if (categoryId === null) return true;
+
+  const category = await env.DB.prepare(
+    "SELECT id FROM categories WHERE id = ?"
+  ).bind(categoryId).first();
+
+  return Boolean(category);
 }
 
 async function adminRouter(request, env, url) {
@@ -424,6 +443,13 @@ async function adminRouter(request, env, url) {
       }, 400);
     }
 
+    if (!(await validateCategory(env, categoryId))) {
+      return json({
+        success: false,
+        error: "A categoria seleccionada não existe."
+      }, 400);
+    }
+
     const baseSlug = makeSlug(data.slug || title);
 
     if (!baseSlug) {
@@ -434,6 +460,7 @@ async function adminRouter(request, env, url) {
     }
 
     const slug = `${baseSlug}-${Date.now().toString(36)}`;
+
     const publishedAt = status === "published"
       ? new Date().toISOString()
       : null;
@@ -463,9 +490,10 @@ async function adminRouter(request, env, url) {
     }, 201);
   }
 
-  // Editar notícia
+  // Identificar notícia pelo ID
   const articleMatch = path.match(/^\/api\/admin\/articles\/(\d+)$/);
 
+  // Editar notícia
   if (articleMatch && method === "PUT") {
     const id = Number(articleMatch[1]);
     const data = await bodyJson(request);
@@ -496,9 +524,9 @@ async function adminRouter(request, env, url) {
     }
 
     const existing = await env.DB.prepare(
-      "SELECT id, published_at FROM articles WHERE id = ?"
+      "SELECT id, slug, published_at FROM articles WHERE id = ?"
     ).bind(id).first();
-  
+
     if (!existing) {
       return json({
         success: false,
@@ -506,7 +534,15 @@ async function adminRouter(request, env, url) {
       }, 404);
     }
 
-    const slug = makeSlug(data.slug || title) + "-" + id;
+    if (!(await validateCategory(env, categoryId))) {
+      return json({
+        success: false,
+        error: "A categoria seleccionada não existe."
+      }, 400);
+    }
+
+    // Preservar sempre o endereço original da notícia.
+    const slug = existing.slug;
 
     const publishedAt = status === "published"
       ? (existing.published_at || new Date().toISOString())
@@ -514,9 +550,17 @@ async function adminRouter(request, env, url) {
 
     await env.DB.prepare(`
       UPDATE articles SET
-        title = ?, slug = ?, summary = ?, content = ?, image_url = ?,
-        category_id = ?, status = ?, meta_title = ?, meta_description = ?,
-        published_at = ?, updated_at = CURRENT_TIMESTAMP
+        title = ?,
+        slug = ?,
+        summary = ?,
+        content = ?,
+        image_url = ?,
+        category_id = ?,
+        status = ?,
+        meta_title = ?,
+        meta_description = ?,
+        published_at = ?,
+        updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
     `).bind(
       title,
@@ -534,7 +578,9 @@ async function adminRouter(request, env, url) {
 
     return json({
       success: true,
-      message: "Notícia actualizada."
+      message: "Notícia actualizada com sucesso.",
+      id,
+      slug
     });
   }
 
@@ -625,6 +671,7 @@ export default {
       }
 
       return env.ASSETS.fetch(request);
+
     } catch (error) {
       console.error("ERRO ADMIN MOZ NOTÍCIAS:", error);
 
@@ -634,4 +681,5 @@ export default {
       }, 500);
     }
   }
-}
+};
+
