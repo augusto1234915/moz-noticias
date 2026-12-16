@@ -696,7 +696,37 @@ export default {
           ORDER BY articles.published_at DESC
         `).all();
 
-        return json(result.results);
+
+        // Buscar notícias relacionadas
+        // Primeiro, notícias da mesma categoria; depois, outras recentes.
+        const related = await env.DB.prepare(`
+          SELECT
+            articles.id,
+            articles.title,
+            articles.slug,
+            articles.summary,
+            articles.image_url,
+            articles.author,
+            articles.published_at,
+            categories.name AS category
+          FROM articles
+          LEFT JOIN categories
+            ON articles.category_id = categories.id
+          WHERE articles.status = 'published'
+            AND articles.id != ?
+          ORDER BY
+            CASE
+              WHEN articles.category_id = ? THEN 0
+              ELSE 1
+            END,
+            articles.published_at DESC
+          LIMIT 4
+        `).bind(article.id, article.category_id).all();
+
+        return json({
+          ...article,
+          related: related.results || []
+        });
       }
 
       if (url.pathname === "/api/categories" && request.method === "GET") {
