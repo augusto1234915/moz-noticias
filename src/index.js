@@ -328,7 +328,7 @@ async function adminRouter(request, env, url) {
       "SELECT id, username, password_hash, role FROM users WHERE username = ? LIMIT 1"
     ).bind(username).first();
 
-    if (!user || !(await verifyPassword(password, user.password_hash))) {
+    if (!user || user.role !== "admin" || !(await verifyPassword(password, user.password_hash))) {
       return json({
         success: false,
         error: "Utilizador ou palavra-passe incorrectos."
