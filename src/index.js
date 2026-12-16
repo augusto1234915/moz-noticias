@@ -290,6 +290,57 @@ async function adminRouter(request, env, url) {
     }
   }
 
+  // Recuperar palavra-passe do administrador
+  if (path === "/api/admin/recover" && method === "POST") {
+    const data = await bodyJson(request);
+
+    if (!data || data.secret !== env.ADMIN_SETUP_SECRET) {
+      return json({
+        success: false,
+        error: "Chave de recuperação inválida."
+      }, 403);
+    }
+
+    const username = String(data.username || "").trim();
+    const password = String(data.password || "");
+
+    if (username !== "eliseu") {
+      return json({
+        success: false,
+        error: "Utilizador não autorizado."
+      }, 403);
+    }
+
+    if (password.length < 12 || password.length > 128) {
+      return json({
+        success: false,
+        error: "A nova palavra-passe deve ter entre 12 e 128 caracteres."
+      }, 400);
+    }
+
+    const user = await env.DB.prepare(
+      "SELECT id FROM users WHERE username = ? LIMIT 1"
+    ).bind(username).first();
+
+    if (!user) {
+      return json({
+        success: false,
+        error: "Conta de administrador não encontrada."
+      }, 404);
+    }
+
+    const hash = await passwordHash(password);
+
+    await env.DB.prepare(
+      "UPDATE users SET password_hash = ? WHERE id = ?"
+    ).bind(hash, user.id).run();
+
+    return json({
+      success: true,
+      message: "Palavra-passe actualizada com sucesso."
+    });
+  }
+
   // Login
   if (path === "/api/admin/login" && method === "POST") {
     const data = await bodyJson(request);
