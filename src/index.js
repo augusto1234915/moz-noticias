@@ -620,6 +620,7 @@ async function adminRouter(request, env, url) {
   }, 404);
 }
 
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -641,534 +642,8 @@ export default {
         });
       }
 
-      // Obter artigo completo pelo slug
-      const articleMatch = url.pathname.match(/^\/api\/article\/([a-z0-9-]+)$/i);
-
-      if (articleMatch && request.method === "GET") {
-        const slug = articleMatch[1];
-
-        const article = await env.DB.prepare(`
-          SELECT
-            articles.id,
-            articles.title,
-            articles.slug,
-            articles.summary,
-            articles.content,
-            articles.image_url,
-            articles.author,
-            articles.published_at,
-            articles.meta_title,
-            articles.meta_description,
-            categories.name AS category
-          FROM articles
-          LEFT JOIN categories
-            ON articles.category_id = categories.id
-          WHERE articles.slug = ?
-            AND articles.status = 'published'
-          LIMIT 1
-        `).bind(slug).first();
-
-        if (!article) {
-          return json({
-            success: false,
-            error: "Notícia não encontrada."
-          }, 404);
-        }
-
-        return json(article);
-      }
-
-     
-      // Obter artigo completo pelo slug
-      const articleMatch = url.pathname.match(
-        /^\/api\/article\/([a-z0-9-]+)$/i
-      );
-
-      if (articleMatch && request.method === "GET") {
-        const slug = articleMatch[1];
-
-        // Buscar artigo publicado
-        const article = await env.DB.prepare(`
-          SELECT
-            articles.id,
-            articles.title,
-            articles.slug,
-            articles.summary,
-            articles.content,
-            articles.image_url,
-            articles.author,
-            articles.status,
-            articles.category_id,
-            articles.published_at,
-            articles.meta_title,
-            articles.meta_description,
-            categories.name AS category
-          FROM articles
-          LEFT JOIN categories
-            ON articles.category_id = categories.id
-          WHERE articles.slug = ?
-            AND articles.status = 'published'
-          LIMIT 1
-        `).bind(slug).first();
-
-        if (!article) {
-          return json({
-            success: false,
-            error: "Notícia não encontrada."
-          }, 404);
-        }
-
-        // Buscar notícias relacionadas
-        const relatedResult = await env.DB.prepare(`
-          SELECT
-            articles.id,
-            articles.title,
-            articles.slug,
-            articles.summary,
-            articles.image_url,
-            articles.author,
-            articles.published_at,
-            categories.name AS category
-          FROM articles
-          LEFT JOIN categories
-            ON articles.category_id = categories.id
-          WHERE articles.status = 'published'
-            AND articles.id != ?
-          ORDER BY
-            CASE
-              WHEN articles.category_id = ? THEN 0
-              ELSE 1
-            END,
-            articles.published_at DESC
-          LIMIT 4
-        `).bind(article.id, article.category_id).all();
-
-        return json({
-          ...article,
-          related: relatedResult.results || []
-        });
-      }
-
-      // Obter artigo completo pelo slug
-      const articleMatch = url.pathname.match(
-        /^\/api\/article\/([a-z0-9-]+)$/i
-      );
-
-      if (articleMatch && request.method === "GET") {
-        const slug = articleMatch[1];
-
-        // Buscar artigo publicado
-        const article = await env.DB.prepare(`
-          SELECT
-            articles.id,
-            articles.title,
-            articles.slug,
-            articles.summary,
-            articles.content,
-            articles.image_url,
-            articles.author,
-            articles.status,
-            articles.category_id,
-            articles.published_at,
-            articles.meta_title,
-            articles.meta_description,
-            categories.name AS category
-          FROM articles
-          LEFT JOIN categories
-            ON articles.category_id = categories.id
-          WHERE articles.slug = ?
-            AND articles.status = 'published'
-          LIMIT 1
-        `).bind(slug).first();
-
-        if (!article) {
-          return json({
-            success: false,
-            error: "Notícia não encontrada."
-          }, 404);
-        }
-
-        // Buscar notícias relacionadas
-        const relatedResult = await env.DB.prepare(`
-          SELECT
-            articles.id,
-            articles.title,
-            articles.slug,
-            articles.summary,
-            articles.image_url,
-            articles.author,
-            articles.published_at,
-            categories.name AS category
-          FROM articles
-          LEFT JOIN categories
-            ON articles.category_id = categories.id
-          WHERE articles.status = 'published'
-            AND articles.id != ?
-          ORDER BY
-            CASE
-              WHEN articles.category_id = ? THEN 0
-              ELSE 1
-            END,
-            articles.published_at DESC
-          LIMIT 4
-        `).bind(article.id, article.category_id).all();
-
-        return json({
-          ...article,
-          related: relatedResult.results || []
-        });
-      }
-
-      // Obter artigo completo pelo slug
-      const articleMatch = url.pathname.match(
-        /^\/api\/article\/([a-z0-9-]+)$/i
-      );
-
-      if (articleMatch && request.method === "GET") {
-        const slug = articleMatch[1];
-
-        // Buscar artigo publicado
-        const article = await env.DB.prepare(`
-          SELECT
-            articles.id,
-            articles.title,
-            articles.slug,
-            articles.summary,
-            articles.content,
-            articles.image_url,
-            articles.author,
-            articles.status,
-            articles.category_id,
-            articles.published_at,
-            articles.meta_title,
-            articles.meta_description,
-            categories.name AS category
-          FROM articles
-          LEFT JOIN categories
-            ON articles.category_id = categories.id
-          WHERE articles.slug = ?
-            AND articles.status = 'published'
-          LIMIT 1
-        `).bind(slug).first();
-
-        if (!article) {
-          return json({
-            success: false,
-            error: "Notícia não encontrada."
-          }, 404);
-        }
-
-        // Buscar notícias relacionadas
-        const relatedResult = await env.DB.prepare(`
-          SELECT
-            articles.id,
-            articles.title,
-            articles.slug,
-            articles.summary,
-            articles.image_url,
-            articles.author,
-            articles.published_at,
-            categories.name AS category
-          FROM articles
-          LEFT JOIN categories
-            ON articles.category_id = categories.id
-          WHERE articles.status = 'published'
-            AND articles.id != ?
-          ORDER BY
-            CASE
-              WHEN articles.category_id = ? THEN 0
-              ELSE 1
-            END,
-            articles.published_at DESC
-          LIMIT 4
-        `).bind(article.id, article.category_id).all();
-
-        return json({
-          ...article,
-          related: relatedResult.results || []
-        });
-      }
-
-      // Obter artigo completo pelo slug
-      const articleMatch = url.pathname.match(
-        /^\/api\/article\/([a-z0-9-]+)$/i
-      );
-
-      if (articleMatch && request.method === "GET") {
-        const slug = articleMatch[1];
-
-        // Buscar artigo publicado
-        const article = await env.DB.prepare(`
-          SELECT
-            articles.id,
-            articles.title,
-            articles.slug,
-            articles.summary,
-            articles.content,
-            articles.image_url,
-            articles.author,
-            articles.status,
-            articles.category_id,
-            articles.published_at,
-            articles.meta_title,
-            articles.meta_description,
-            categories.name AS category
-          FROM articles
-          LEFT JOIN categories
-            ON articles.category_id = categories.id
-          WHERE articles.slug = ?
-            AND articles.status = 'published'
-          LIMIT 1
-        `).bind(slug).first();
-
-        if (!article) {
-          return json({
-            success: false,
-            error: "Notícia não encontrada."
-          }, 404);
-        }
-
-        // Buscar notícias relacionadas
-        const relatedResult = await env.DB.prepare(`
-          SELECT
-            articles.id,
-            articles.title,
-            articles.slug,
-            articles.summary,
-            articles.image_url,
-            articles.author,
-            articles.published_at,
-            categories.name AS category
-          FROM articles
-          LEFT JOIN categories
-            ON articles.category_id = categories.id
-          WHERE articles.status = 'published'
-            AND articles.id != ?
-          ORDER BY
-            CASE
-              WHEN articles.category_id = ? THEN 0
-              ELSE 1
-            END,
-            articles.published_at DESC
-          LIMIT 4
-        `).bind(article.id, article.category_id).all();
-
-        return json({
-          ...article,
-          related: relatedResult.results || []
-        });
-      }
-
-      // Obter artigo completo pelo slug
-      const articleMatch = url.pathname.match(
-        /^\/api\/article\/([a-z0-9-]+)$/i
-      );
-
-      if (articleMatch && request.method === "GET") {
-        const slug = articleMatch[1];
-
-        // Buscar artigo publicado
-        const article = await env.DB.prepare(`
-          SELECT
-            articles.id,
-            articles.title,
-            articles.slug,
-            articles.summary,
-            articles.content,
-            articles.image_url,
-            articles.author,
-            articles.status,
-            articles.category_id,
-            articles.published_at,
-            articles.meta_title,
-            articles.meta_description,
-            categories.name AS category
-          FROM articles
-          LEFT JOIN categories
-            ON articles.category_id = categories.id
-          WHERE articles.slug = ?
-            AND articles.status = 'published'
-          LIMIT 1
-        `).bind(slug).first();
-
-        if (!article) {
-          return json({
-            success: false,
-            error: "Notícia não encontrada."
-          }, 404);
-        }
-
-        // Buscar notícias relacionadas
-        const relatedResult = await env.DB.prepare(`
-          SELECT
-            articles.id,
-            articles.title,
-            articles.slug,
-            articles.summary,
-            articles.image_url,
-            articles.author,
-            articles.published_at,
-            categories.name AS category
-          FROM articles
-          LEFT JOIN categories
-            ON articles.category_id = categories.id
-          WHERE articles.status = 'published'
-            AND articles.id != ?
-          ORDER BY
-            CASE
-              WHEN articles.category_id = ? THEN 0
-              ELSE 1
-            END,
-            articles.published_at DESC
-          LIMIT 4
-        `).bind(article.id, article.category_id).all();
-
-        return json({
-          ...article,
-          related: relatedResult.results || []
-        });
-      }
-
-      // Obter artigo completo pelo slug
-      const articleMatch = url.pathname.match(
-        /^\/api\/article\/([a-z0-9-]+)$/i
-      );
-
-      if (articleMatch && request.method === "GET") {
-        const slug = articleMatch[1];
-
-        // Buscar artigo publicado
-        const article = await env.DB.prepare(`
-          SELECT
-            articles.id,
-            articles.title,
-            articles.slug,
-            articles.summary,
-            articles.content,
-            articles.image_url,
-            articles.author,
-            articles.status,
-            articles.category_id,
-            articles.published_at,
-            articles.meta_title,
-            articles.meta_description,
-            categories.name AS category
-          FROM articles
-          LEFT JOIN categories
-            ON articles.category_id = categories.id
-          WHERE articles.slug = ?
-            AND articles.status = 'published'
-          LIMIT 1
-        `).bind(slug).first();
-
-        if (!article) {
-          return json({
-            success: false,
-            error: "Notícia não encontrada."
-          }, 404);
-        }
-
-        // Buscar notícias relacionadas
-        const relatedResult = await env.DB.prepare(`
-          SELECT
-            articles.id,
-            articles.title,
-            articles.slug,
-            articles.summary,
-            articles.image_url,
-            articles.author,
-            articles.published_at,
-            categories.name AS category
-          FROM articles
-          LEFT JOIN categories
-            ON articles.category_id = categories.id
-          WHERE articles.status = 'published'
-            AND articles.id != ?
-          ORDER BY
-            CASE
-              WHEN articles.category_id = ? THEN 0
-              ELSE 1
-            END,
-            articles.published_at DESC
-          LIMIT 4
-        `).bind(article.id, article.category_id).all();
-
-        return json({
-          ...article,
-          related: relatedResult.results || []
-        });
-      }
-
-      // Obter artigo completo pelo slug
-      const articleMatch = url.pathname.match(
-        /^\/api\/article\/([a-z0-9-]+)$/i
-      );
-
-      if (articleMatch && request.method === "GET") {
-        const slug = articleMatch[1];
-
-        // Buscar artigo publicado
-        const article = await env.DB.prepare(`
-          SELECT
-            articles.id,
-            articles.title,
-            articles.slug,
-            articles.summary,
-            articles.content,
-            articles.image_url,
-            articles.author,
-            articles.status,
-            articles.category_id,
-            articles.published_at,
-            articles.meta_title,
-            articles.meta_description,
-            categories.name AS category
-          FROM articles
-          LEFT JOIN categories
-            ON articles.category_id = categories.id
-          WHERE articles.slug = ?
-            AND articles.status = 'published'
-          LIMIT 1
-        `).bind(slug).first();
-
-        if (!article) {
-          return json({
-            success: false,
-            error: "Notícia não encontrada."
-          }, 404);
-        }
-
-        // Buscar notícias relacionadas
-        const relatedResult = await env.DB.prepare(`
-          SELECT
-            articles.id,
-            articles.title,
-            articles.slug,
-            articles.summary,
-            articles.image_url,
-            articles.author,
-            articles.published_at,
-            categories.name AS category
-          FROM articles
-          LEFT JOIN categories
-            ON articles.category_id = categories.id
-          WHERE articles.status = 'published'
-            AND articles.id != ?
-          ORDER BY
-            CASE
-              WHEN articles.category_id = ? THEN 0
-              ELSE 1
-            END,
-            articles.published_at DESC
-          LIMIT 4
-        `).bind(article.id, article.category_id).all();
-
-        return json({
-          ...article,
-          related: relatedResult.results || []
-        });
-      }
-
+      // Lista pública: apenas notícias publicadas.
+      if (url.pathname === "/api/articles" && request.method === "GET") {
         const result = await env.DB.prepare(`
           SELECT
             articles.id,
@@ -1178,18 +653,59 @@ export default {
             articles.image_url,
             articles.author,
             articles.published_at,
-            categories.name AS category
+            categories.name AS category,
+            categories.slug AS category_slug
           FROM articles
           LEFT JOIN categories
             ON articles.category_id = categories.id
           WHERE articles.status = 'published'
-          ORDER BY articles.published_at DESC
+          ORDER BY
+            COALESCE(articles.published_at, articles.created_at) DESC
+          LIMIT 200
         `).all();
 
+        return json(result.results || []);
+      }
 
-        // Buscar notícias relacionadas
-        // Primeiro, notícias da mesma categoria; depois, outras recentes.
-        const related = await env.DB.prepare(`
+      // Notícia individual e quatro recomendações relacionadas.
+      const articleMatch = url.pathname.match(
+        /^\/api\/article\/([a-z0-9-]+)$/i
+      );
+
+      if (articleMatch && request.method === "GET") {
+        const slug = articleMatch[1];
+
+        const article = await env.DB.prepare(`
+          SELECT
+            articles.id,
+            articles.title,
+            articles.slug,
+            articles.summary,
+            articles.content,
+            articles.image_url,
+            articles.author,
+            articles.category_id,
+            articles.published_at,
+            articles.meta_title,
+            articles.meta_description,
+            categories.name AS category,
+            categories.slug AS category_slug
+          FROM articles
+          LEFT JOIN categories
+            ON articles.category_id = categories.id
+          WHERE articles.slug = ?
+            AND articles.status = 'published'
+          LIMIT 1
+        `).bind(slug).first();
+
+        if (!article) {
+          return json({
+            success: false,
+            error: "Notícia não encontrada."
+          }, 404);
+        }
+
+        const relatedResult = await env.DB.prepare(`
           SELECT
             articles.id,
             articles.title,
@@ -1198,7 +714,8 @@ export default {
             articles.image_url,
             articles.author,
             articles.published_at,
-            categories.name AS category
+            categories.name AS category,
+            categories.slug AS category_slug
           FROM articles
           LEFT JOIN categories
             ON articles.category_id = categories.id
@@ -1206,16 +723,21 @@ export default {
             AND articles.id != ?
           ORDER BY
             CASE
-              WHEN articles.category_id = ? THEN 0
+              WHEN ? IS NOT NULL
+                AND articles.category_id = ? THEN 0
               ELSE 1
             END,
-            articles.published_at DESC
+            COALESCE(articles.published_at, articles.created_at) DESC
           LIMIT 4
-        `).bind(article.id, article.category_id).all();
+        `).bind(
+          article.id,
+          article.category_id,
+          article.category_id
+        ).all();
 
         return json({
           ...article,
-          related: related.results || []
+          related: relatedResult.results || []
         });
       }
 
@@ -1224,13 +746,21 @@ export default {
           "SELECT id, name, slug FROM categories ORDER BY name"
         ).all();
 
-        return json(result.results);
+        return json(result.results || []);
+      }
+
+      // Endpoints desconhecidos não devem ser tratados como ficheiros estáticos.
+      if (url.pathname.startsWith("/api/")) {
+        return json({
+          success: false,
+          error: "Rota não encontrada."
+        }, 404);
       }
 
       return env.ASSETS.fetch(request);
 
     } catch (error) {
-      console.error("ERRO ADMIN MOZ NOTÍCIAS:", error);
+      console.error("ERRO MOZ NOTÍCIAS:", error);
 
       return json({
         success: false,
@@ -1239,4 +769,3 @@ export default {
     }
   }
 };
-
