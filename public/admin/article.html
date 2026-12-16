@@ -1,0 +1,249 @@
+
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nova notícia | MOZ NOTÍCIAS</title>
+<style>
+:root{--blue:#0755c9;--dark:#10213b;--bg:#f3f6fb;--muted:#718096;--border:#e5eaf2}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:var(--bg);color:var(--dark)}
+header{background:var(--dark);color:white;padding:20px 25px;display:flex;justify-content:space-between;align-items:center;gap:15px}
+.logo{font-size:21px;font-weight:bold}
+.logo span{color:#54a2ff}
+header a{color:white;text-decoration:none;font-size:13px}
+main{max-width:950px;margin:30px auto;padding:0 16px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:22px}
+h1{font-size:25px;margin:0 0 7px}
+.subtitle{font-size:14px;color:var(--muted)}
+.form-card{background:white;border:1px solid var(--border);border-radius:12px;padding:25px}
+.field{margin-bottom:20px}
+label{display:block;font-weight:bold;font-size:13px;margin-bottom:8px}
+input,textarea,select{width:100%;padding:13px;border:1px solid #dbe3ef;border-radius:7px;font-size:14px;font-family:Arial,sans-serif;outline:none}
+input:focus,textarea:focus,select:focus{border-color:var(--blue)}
+textarea{resize:vertical;min-height:130px;line-height:1.6}
+#content{min-height:300px}
+small{display:block;color:var(--muted);font-size:12px;margin-top:6px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:20px}
+button{border:0;padding:13px 19px;border-radius:7px;font-weight:bold;cursor:pointer}
+.primary{background:var(--blue);color:white}
+.secondary{background:#e9eef6;color:var(--dark)}
+button:disabled{opacity:.6;cursor:wait}
+#message{margin-top:18px;font-size:14px;line-height:1.5}
+.success{color:#16803c}
+.error{color:#c0392b}
+@media(max-width:650px){.grid{grid-template-columns:1fr}.form-card{padding:18px}header{padding:17px}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">MOZ <span>NOTÍCIAS</span></div>
+  <a href="/admin/">← Voltar ao painel</a>
+</header>
+
+<main>
+  <div class="top">
+    <div>
+      <h1>Nova notícia</h1>
+      <div class="subtitle">Escreve, prepara e publica uma notícia no portal.</div>
+    </div>
+  </div>
+
+  <div class="form-card">
+    <form id="articleForm">
+
+      <div class="field">
+        <label for="title">Título da notícia *</label>
+        <input id="title" maxlength="250" required placeholder="Escreve o título da notícia">
+      </div>
+
+      <div class="field">
+        <label for="summary">Resumo</label>
+        <textarea id="summary" rows="3" placeholder="Breve resumo da notícia"></textarea>
+      </div>
+
+      <div class="field">
+        <label for="content">Conteúdo da notícia *</label>
+        <textarea id="content" required placeholder="Escreve aqui o conteúdo completo da notícia..."></textarea>
+        <small>Por enquanto, escreve o texto simples. O editor avançado será acrescentado numa próxima etapa.</small>
+      </div>
+
+      <div class="field">
+        <label for="image_url">Endereço da imagem</label>
+        <input id="image_url" type="url" placeholder="https://exemplo.com/imagem.jpg">
+        <small>Por enquanto, utiliza um endereço de imagem HTTPS. O envio directo de fotografias será implementado depois.</small>
+      </div>
+
+      <div class="grid">
+        <div class="field">
+          <label for="category_id">Categoria</label>
+          <select id="category_id">
+            <option value="">A carregar categorias...</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="status">Estado da notícia</label>
+          <select id="status">
+            <option value="draft">Guardar como rascunho</option>
+            <option value="published">Publicar agora</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="meta_title">Título SEO</label>
+        <input id="meta_title" maxlength="250" placeholder="Título para os motores de pesquisa">
+      </div>
+
+      <div class="field">
+        <label for="meta_description">Descrição SEO</label>
+        <textarea id="meta_description" rows="3" maxlength="320" placeholder="Descrição que poderá aparecer no Google"></textarea>
+      </div>
+
+      <div class="actions">
+        <button class="primary" id="saveButton" type="submit">Guardar notícia</button>
+        <button class="secondary" type="button" onclick="window.location.href='/admin/'">Cancelar</button>
+      </div>
+
+      <div id="message" role="status"></div>
+    </form>
+  </div>
+</main>
+
+<script>
+const form = document.getElementById("articleForm");
+const saveButton = document.getElementById("saveButton");
+const message = document.getElementById("message");
+const categorySelect = document.getElementById("category_id");
+
+async function verificarAcesso(){
+  try{
+    const response = await fetch("/api/admin/me",{
+      credentials:"same-origin",
+      cache:"no-store"
+    });
+
+    const data = await response.json();
+
+    if(!response.ok || !data.success){
+      window.location.href="/admin/";
+      return false;
+    }
+    return true;
+  }catch(error){
+    message.textContent="Não foi possível verificar a sessão.";
+    message.className="error";
+    return false;
+  }
+}
+
+async function carregarCategorias(){
+  try{
+    const response = await fetch("/api/admin/categories",{
+      credentials:"same-origin",
+      cache:"no-store"
+    });
+
+    if(response.status===401){
+      window.location.href="/admin/";
+      return;
+    }
+
+    if(!response.ok) throw new Error("Erro ao carregar categorias.");
+
+    const categories = await response.json();
+
+    categorySelect.innerHTML='<option value="">Sem categoria</option>';
+
+    categories.forEach(category=>{
+      const option=document.createElement("option");
+      option.value=category.id;
+      option.textContent=category.name;
+      categorySelect.appendChild(option);
+    });
+
+  }catch(error){
+    categorySelect.innerHTML='<option value="">Não foi possível carregar</option>';
+    message.textContent=error.message;
+    message.className="error";
+  }
+}
+
+form.addEventListener("submit",async function(event){
+  event.preventDefault();
+
+  const title=document.getElementById("title").value.trim();
+  const summary=document.getElementById("summary").value.trim();
+  const content=document.getElementById("content").value.trim();
+  const image_url=document.getElementById("image_url").value.trim();
+  const category_id=categorySelect.value;
+  const status=document.getElementById("status").value;
+  const meta_title=document.getElementById("meta_title").value.trim();
+  const meta_description=document.getElementById("meta_description").value.trim();
+
+  if(!title || !content){
+    message.textContent="Preenche o título e o conteúdo da notícia.";
+    message.className="error";
+    return;
+  }
+
+  saveButton.disabled=true;
+  saveButton.textContent="A guardar...";
+  message.textContent="";
+
+  try{
+    const response=await fetch("/api/admin/articles",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      credentials:"same-origin",
+      body:JSON.stringify({
+        title,
+        summary,
+        content,
+        image_url,
+        category_id,
+        status,
+        meta_title,
+        meta_description
+      })
+    });
+
+    const data=await response.json();
+
+    if(response.status===401){
+      window.location.href="/admin/";
+      return;
+    }
+
+    if(!response.ok || !data.success){
+      throw new Error(data.error || "Não foi possível guardar a notícia.");
+    }
+
+    message.textContent=status==="published"
+      ?"Notícia publicada com sucesso!"
+      :"Notícia guardada como rascunho com sucesso!";
+
+    message.className="success";
+    form.reset();
+
+  }catch(error){
+    message.textContent=error.message;
+    message.className="error";
+  }finally{
+    saveButton.disabled=false;
+    saveButton.textContent="Guardar notícia";
+  }
+});
+
+(async function iniciar(){
+  const autorizado=await verificarAcesso();
+  if(autorizado) await carregarCategorias();
+})();
+</script>
+
+</body>
+</html>
