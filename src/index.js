@@ -498,7 +498,7 @@ async function adminRouter(request, env, url) {
     const existing = await env.DB.prepare(
       "SELECT id, published_at FROM articles WHERE id = ?"
     ).bind(id).first();
-  }
+  
     if (!existing) {
       return json({
         success: false,
@@ -634,4 +634,4 @@ export default {
       }, 500);
     }
   }
-};
+}
