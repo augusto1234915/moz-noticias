@@ -21,8 +21,8 @@ function base64url(bytes) {
 
 function fromBase64url(value) {
   const normal = value.replace(/-/g, "+").replace(/_/g, "/");
-  const binary = atob(normal + "=".repeat((4 - normal.length % 4) % 4));
-  return Uint8Array.from(binary, c => c.charCodeAt(0));
+  const binary = atob(normal + "=".repeat((4 - (normal.length % 4)) % 4));
+  return Uint8Array.from(binary, (c) => c.charCodeAt(0));
 }
 
 function randomBytes(length) {
@@ -42,24 +42,28 @@ async function passwordHash(password) {
     ["deriveBits"]
   );
 
-  const bits = await crypto.subtle.deriveBits({
-    name: "PBKDF2",
-    salt,
-    iterations: PBKDF2_ITERATIONS,
-    hash: "SHA-256"
-  }, key, 256);
+  const bits = await crypto.subtle.deriveBits(
+    {
+      name: "PBKDF2",
+      salt,
+      iterations: PBKDF2_ITERATIONS,
+      hash: "SHA-256"
+    },
+    key,
+    256
+  );
 
   return `pbkdf2$${PBKDF2_ITERATIONS}$${base64url(salt)}$${base64url(new Uint8Array(bits))}`;
 }
 
 async function verifyPassword(password, stored) {
   try {
-    const [algorithm, iterations, saltText, hashText] = stored.split("$");
+    if (typeof stored !== "string") return false;
 
-    if (algorithm !== "pbkdf2") return false;
+    const [algorithm, iterations, saltText, hashText] = stored.split("$");
+    if (algorithm !== "pbkdf2" || !saltText || !hashText) return false;
 
     const count = Number(iterations);
-
     if (!Number.isInteger(count) || count < 1 || count > 100000) {
       return false;
     }
@@ -72,12 +76,16 @@ async function verifyPassword(password, stored) {
       ["deriveBits"]
     );
 
-    const bits = await crypto.subtle.deriveBits({
-      name: "PBKDF2",
-      salt: fromBase64url(saltText),
-      iterations: count,
-      hash: "SHA-256"
-    }, key, 256);
+    const bits = await crypto.subtle.deriveBits(
+      {
+        name: "PBKDF2",
+        salt: fromBase64url(saltText),
+        iterations: count,
+        hash: "SHA-256"
+      },
+      key,
+      256
+    );
 
     const actual = new Uint8Array(bits);
     const expected = fromBase64url(hashText);
@@ -85,7 +93,6 @@ async function verifyPassword(password, stored) {
     if (actual.length !== expected.length) return false;
 
     let difference = 0;
-
     for (let i = 0; i < actual.length; i++) {
       difference |= actual[i] ^ expected[i];
     }
@@ -116,10 +123,12 @@ async function hmac(value, secret) {
 
 async function createSession(userId, env) {
   const payload = base64url(
-    new TextEncoder().encode(JSON.stringify({
-      id: userId,
-      exp: Math.floor(Date.now() / 1000) + SESSION_SECONDS
-    }))
+    new TextEncoder().encode(
+      JSON.stringify({
+        id: userId,
+        exp: Math.floor(Date.now() / 1000) + SESSION_SECONDS
+      })
+    )
   );
 
   const signature = base64url(
@@ -132,9 +141,10 @@ async function createSession(userId, env) {
 async function readSession(request, env) {
   const cookie = request.headers.get("Cookie") || "";
 
-  const item = cookie.split(";")
-    .map(v => v.trim())
-    .find(v => v.startsWith(COOKIE_NAME + "="));
+  const item = cookie
+    .split(";")
+    .map((v) => v.trim())
+    .find((v) => v.startsWith(COOKIE_NAME + "="));
 
   if (!item) return null;
 
@@ -154,7 +164,7 @@ async function readSession(request, env) {
       new TextDecoder().decode(fromBase64url(payload))
     );
 
-    if (!data.id || data.exp < Math.floor(Date.now() / 1000)) {
+    if (!data.id || typeof data.exp !== "number" || data.exp < Math.floor(Date.now() / 1000)) {
       return null;
     }
 
@@ -174,7 +184,6 @@ function clearCookie() {
 
 function sameOrigin(request) {
   const origin = request.headers.get("Origin");
-
   if (!origin) return false;
 
   try {
@@ -236,7 +245,7 @@ async function adminRouter(request, env, url) {
       "SELECT COUNT(*) AS total FROM users"
     ).first();
 
-    if (existing.total > 0) {
+    if ((existing?.total ?? 0) > 0) {
       return json({
         success: false,
         error: "O administrador já foi configurado."
@@ -300,7 +309,7 @@ async function adminRouter(request, env, url) {
       "SELECT id, username, password_hash, role FROM users WHERE username = ? LIMIT 1"
     ).bind(username).first();
 
-    if (!user || !await verifyPassword(password, user.password_hash)) {
+    if (!user || !(await verifyPassword(password, user.password_hash))) {
       return json({
         success: false,
         error: "Utilizador ou palavra-passe incorrectos."
@@ -582,7 +591,7 @@ export default {
         return json({
           success: true,
           message: "MOZ NOTÍCIAS ligado à base de dados!",
-          total_artigos: result.total
+          total_artigos: result?.total ?? 0
         });
       }
 
@@ -616,7 +625,6 @@ export default {
       }
 
       return env.ASSETS.fetch(request);
-
     } catch (error) {
       console.error("ERRO ADMIN MOZ NOTÍCIAS:", error);
 
