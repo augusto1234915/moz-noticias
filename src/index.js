@@ -487,13 +487,17 @@ export default {
         return json(result.results);
       }
 
+      
       return env.ASSETS.fetch(request);
-    
-} catch (error) {
-  console.error("ERRO ADMIN MOZ NOTÍCIAS:", error);
 
-  return json({
-    success: false,
-    error: error.message || "Erro desconhecido"
-  }, 500);
-}
+    } catch (error) {
+      console.error("ERRO ADMIN MOZ NOTÍCIAS:", error);
+
+      return json({
+        success: false,
+        error: error.message || "Erro desconhecido"
+      }, 500);
+    }
+  }
+};
+
