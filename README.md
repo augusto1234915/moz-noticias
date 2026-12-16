@@ -1,2 +1,2 @@
 # moz-noticias
-Portal de notícias MOZ NOTÍCIAS
+Portal de notícias em moçambique MOZ NOTÍCIAS
