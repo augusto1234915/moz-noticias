@@ -678,7 +678,497 @@ export default {
         return json(article);
       }
 
-      if (url.pathname === "/api/articles" && request.method === "GET") {
+     
+      // Obter artigo completo pelo slug
+      const articleMatch = url.pathname.match(
+        /^\/api\/article\/([a-z0-9-]+)$/i
+      );
+
+      if (articleMatch && request.method === "GET") {
+        const slug = articleMatch[1];
+
+        // Buscar artigo publicado
+        const article = await env.DB.prepare(`
+          SELECT
+            articles.id,
+            articles.title,
+            articles.slug,
+            articles.summary,
+            articles.content,
+            articles.image_url,
+            articles.author,
+            articles.status,
+            articles.category_id,
+            articles.published_at,
+            articles.meta_title,
+            articles.meta_description,
+            categories.name AS category
+          FROM articles
+          LEFT JOIN categories
+            ON articles.category_id = categories.id
+          WHERE articles.slug = ?
+            AND articles.status = 'published'
+          LIMIT 1
+        `).bind(slug).first();
+
+        if (!article) {
+          return json({
+            success: false,
+            error: "Notícia não encontrada."
+          }, 404);
+        }
+
+        // Buscar notícias relacionadas
+        const relatedResult = await env.DB.prepare(`
+          SELECT
+            articles.id,
+            articles.title,
+            articles.slug,
+            articles.summary,
+            articles.image_url,
+            articles.author,
+            articles.published_at,
+            categories.name AS category
+          FROM articles
+          LEFT JOIN categories
+            ON articles.category_id = categories.id
+          WHERE articles.status = 'published'
+            AND articles.id != ?
+          ORDER BY
+            CASE
+              WHEN articles.category_id = ? THEN 0
+              ELSE 1
+            END,
+            articles.published_at DESC
+          LIMIT 4
+        `).bind(article.id, article.category_id).all();
+
+        return json({
+          ...article,
+          related: relatedResult.results || []
+        });
+      }
+
+      // Obter artigo completo pelo slug
+      const articleMatch = url.pathname.match(
+        /^\/api\/article\/([a-z0-9-]+)$/i
+      );
+
+      if (articleMatch && request.method === "GET") {
+        const slug = articleMatch[1];
+
+        // Buscar artigo publicado
+        const article = await env.DB.prepare(`
+          SELECT
+            articles.id,
+            articles.title,
+            articles.slug,
+            articles.summary,
+            articles.content,
+            articles.image_url,
+            articles.author,
+            articles.status,
+            articles.category_id,
+            articles.published_at,
+            articles.meta_title,
+            articles.meta_description,
+            categories.name AS category
+          FROM articles
+          LEFT JOIN categories
+            ON articles.category_id = categories.id
+          WHERE articles.slug = ?
+            AND articles.status = 'published'
+          LIMIT 1
+        `).bind(slug).first();
+
+        if (!article) {
+          return json({
+            success: false,
+            error: "Notícia não encontrada."
+          }, 404);
+        }
+
+        // Buscar notícias relacionadas
+        const relatedResult = await env.DB.prepare(`
+          SELECT
+            articles.id,
+            articles.title,
+            articles.slug,
+            articles.summary,
+            articles.image_url,
+            articles.author,
+            articles.published_at,
+            categories.name AS category
+          FROM articles
+          LEFT JOIN categories
+            ON articles.category_id = categories.id
+          WHERE articles.status = 'published'
+            AND articles.id != ?
+          ORDER BY
+            CASE
+              WHEN articles.category_id = ? THEN 0
+              ELSE 1
+            END,
+            articles.published_at DESC
+          LIMIT 4
+        `).bind(article.id, article.category_id).all();
+
+        return json({
+          ...article,
+          related: relatedResult.results || []
+        });
+      }
+
+      // Obter artigo completo pelo slug
+      const articleMatch = url.pathname.match(
+        /^\/api\/article\/([a-z0-9-]+)$/i
+      );
+
+      if (articleMatch && request.method === "GET") {
+        const slug = articleMatch[1];
+
+        // Buscar artigo publicado
+        const article = await env.DB.prepare(`
+          SELECT
+            articles.id,
+            articles.title,
+            articles.slug,
+            articles.summary,
+            articles.content,
+            articles.image_url,
+            articles.author,
+            articles.status,
+            articles.category_id,
+            articles.published_at,
+            articles.meta_title,
+            articles.meta_description,
+            categories.name AS category
+          FROM articles
+          LEFT JOIN categories
+            ON articles.category_id = categories.id
+          WHERE articles.slug = ?
+            AND articles.status = 'published'
+          LIMIT 1
+        `).bind(slug).first();
+
+        if (!article) {
+          return json({
+            success: false,
+            error: "Notícia não encontrada."
+          }, 404);
+        }
+
+        // Buscar notícias relacionadas
+        const relatedResult = await env.DB.prepare(`
+          SELECT
+            articles.id,
+            articles.title,
+            articles.slug,
+            articles.summary,
+            articles.image_url,
+            articles.author,
+            articles.published_at,
+            categories.name AS category
+          FROM articles
+          LEFT JOIN categories
+            ON articles.category_id = categories.id
+          WHERE articles.status = 'published'
+            AND articles.id != ?
+          ORDER BY
+            CASE
+              WHEN articles.category_id = ? THEN 0
+              ELSE 1
+            END,
+            articles.published_at DESC
+          LIMIT 4
+        `).bind(article.id, article.category_id).all();
+
+        return json({
+          ...article,
+          related: relatedResult.results || []
+        });
+      }
+
+      // Obter artigo completo pelo slug
+      const articleMatch = url.pathname.match(
+        /^\/api\/article\/([a-z0-9-]+)$/i
+      );
+
+      if (articleMatch && request.method === "GET") {
+        const slug = articleMatch[1];
+
+        // Buscar artigo publicado
+        const article = await env.DB.prepare(`
+          SELECT
+            articles.id,
+            articles.title,
+            articles.slug,
+            articles.summary,
+            articles.content,
+            articles.image_url,
+            articles.author,
+            articles.status,
+            articles.category_id,
+            articles.published_at,
+            articles.meta_title,
+            articles.meta_description,
+            categories.name AS category
+          FROM articles
+          LEFT JOIN categories
+            ON articles.category_id = categories.id
+          WHERE articles.slug = ?
+            AND articles.status = 'published'
+          LIMIT 1
+        `).bind(slug).first();
+
+        if (!article) {
+          return json({
+            success: false,
+            error: "Notícia não encontrada."
+          }, 404);
+        }
+
+        // Buscar notícias relacionadas
+        const relatedResult = await env.DB.prepare(`
+          SELECT
+            articles.id,
+            articles.title,
+            articles.slug,
+            articles.summary,
+            articles.image_url,
+            articles.author,
+            articles.published_at,
+            categories.name AS category
+          FROM articles
+          LEFT JOIN categories
+            ON articles.category_id = categories.id
+          WHERE articles.status = 'published'
+            AND articles.id != ?
+          ORDER BY
+            CASE
+              WHEN articles.category_id = ? THEN 0
+              ELSE 1
+            END,
+            articles.published_at DESC
+          LIMIT 4
+        `).bind(article.id, article.category_id).all();
+
+        return json({
+          ...article,
+          related: relatedResult.results || []
+        });
+      }
+
+      // Obter artigo completo pelo slug
+      const articleMatch = url.pathname.match(
+        /^\/api\/article\/([a-z0-9-]+)$/i
+      );
+
+      if (articleMatch && request.method === "GET") {
+        const slug = articleMatch[1];
+
+        // Buscar artigo publicado
+        const article = await env.DB.prepare(`
+          SELECT
+            articles.id,
+            articles.title,
+            articles.slug,
+            articles.summary,
+            articles.content,
+            articles.image_url,
+            articles.author,
+            articles.status,
+            articles.category_id,
+            articles.published_at,
+            articles.meta_title,
+            articles.meta_description,
+            categories.name AS category
+          FROM articles
+          LEFT JOIN categories
+            ON articles.category_id = categories.id
+          WHERE articles.slug = ?
+            AND articles.status = 'published'
+          LIMIT 1
+        `).bind(slug).first();
+
+        if (!article) {
+          return json({
+            success: false,
+            error: "Notícia não encontrada."
+          }, 404);
+        }
+
+        // Buscar notícias relacionadas
+        const relatedResult = await env.DB.prepare(`
+          SELECT
+            articles.id,
+            articles.title,
+            articles.slug,
+            articles.summary,
+            articles.image_url,
+            articles.author,
+            articles.published_at,
+            categories.name AS category
+          FROM articles
+          LEFT JOIN categories
+            ON articles.category_id = categories.id
+          WHERE articles.status = 'published'
+            AND articles.id != ?
+          ORDER BY
+            CASE
+              WHEN articles.category_id = ? THEN 0
+              ELSE 1
+            END,
+            articles.published_at DESC
+          LIMIT 4
+        `).bind(article.id, article.category_id).all();
+
+        return json({
+          ...article,
+          related: relatedResult.results || []
+        });
+      }
+
+      // Obter artigo completo pelo slug
+      const articleMatch = url.pathname.match(
+        /^\/api\/article\/([a-z0-9-]+)$/i
+      );
+
+      if (articleMatch && request.method === "GET") {
+        const slug = articleMatch[1];
+
+        // Buscar artigo publicado
+        const article = await env.DB.prepare(`
+          SELECT
+            articles.id,
+            articles.title,
+            articles.slug,
+            articles.summary,
+            articles.content,
+            articles.image_url,
+            articles.author,
+            articles.status,
+            articles.category_id,
+            articles.published_at,
+            articles.meta_title,
+            articles.meta_description,
+            categories.name AS category
+          FROM articles
+          LEFT JOIN categories
+            ON articles.category_id = categories.id
+          WHERE articles.slug = ?
+            AND articles.status = 'published'
+          LIMIT 1
+        `).bind(slug).first();
+
+        if (!article) {
+          return json({
+            success: false,
+            error: "Notícia não encontrada."
+          }, 404);
+        }
+
+        // Buscar notícias relacionadas
+        const relatedResult = await env.DB.prepare(`
+          SELECT
+            articles.id,
+            articles.title,
+            articles.slug,
+            articles.summary,
+            articles.image_url,
+            articles.author,
+            articles.published_at,
+            categories.name AS category
+          FROM articles
+          LEFT JOIN categories
+            ON articles.category_id = categories.id
+          WHERE articles.status = 'published'
+            AND articles.id != ?
+          ORDER BY
+            CASE
+              WHEN articles.category_id = ? THEN 0
+              ELSE 1
+            END,
+            articles.published_at DESC
+          LIMIT 4
+        `).bind(article.id, article.category_id).all();
+
+        return json({
+          ...article,
+          related: relatedResult.results || []
+        });
+      }
+
+      // Obter artigo completo pelo slug
+      const articleMatch = url.pathname.match(
+        /^\/api\/article\/([a-z0-9-]+)$/i
+      );
+
+      if (articleMatch && request.method === "GET") {
+        const slug = articleMatch[1];
+
+        // Buscar artigo publicado
+        const article = await env.DB.prepare(`
+          SELECT
+            articles.id,
+            articles.title,
+            articles.slug,
+            articles.summary,
+            articles.content,
+            articles.image_url,
+            articles.author,
+            articles.status,
+            articles.category_id,
+            articles.published_at,
+            articles.meta_title,
+            articles.meta_description,
+            categories.name AS category
+          FROM articles
+          LEFT JOIN categories
+            ON articles.category_id = categories.id
+          WHERE articles.slug = ?
+            AND articles.status = 'published'
+          LIMIT 1
+        `).bind(slug).first();
+
+        if (!article) {
+          return json({
+            success: false,
+            error: "Notícia não encontrada."
+          }, 404);
+        }
+
+        // Buscar notícias relacionadas
+        const relatedResult = await env.DB.prepare(`
+          SELECT
+            articles.id,
+            articles.title,
+            articles.slug,
+            articles.summary,
+            articles.image_url,
+            articles.author,
+            articles.published_at,
+            categories.name AS category
+          FROM articles
+          LEFT JOIN categories
+            ON articles.category_id = categories.id
+          WHERE articles.status = 'published'
+            AND articles.id != ?
+          ORDER BY
+            CASE
+              WHEN articles.category_id = ? THEN 0
+              ELSE 1
+            END,
+            articles.published_at DESC
+          LIMIT 4
+        `).bind(article.id, article.category_id).all();
+
+        return json({
+          ...article,
+          related: relatedResult.results || []
+        });
+      }
+
         const result = await env.DB.prepare(`
           SELECT
             articles.id,
