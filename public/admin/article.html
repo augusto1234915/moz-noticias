@@ -5,245 +5,497 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nova notícia | MOZ NOTÍCIAS</title>
+
 <style>
-:root{--blue:#0755c9;--dark:#10213b;--bg:#f3f6fb;--muted:#718096;--border:#e5eaf2}
-*{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:var(--bg);color:var(--dark)}
-header{background:var(--dark);color:white;padding:20px 25px;display:flex;justify-content:space-between;align-items:center;gap:15px}
-.logo{font-size:21px;font-weight:bold}
-.logo span{color:#54a2ff}
-header a{color:white;text-decoration:none;font-size:13px}
-main{max-width:950px;margin:30px auto;padding:0 16px}
-.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:22px}
-h1{font-size:25px;margin:0 0 7px}
-.subtitle{font-size:14px;color:var(--muted)}
-.form-card{background:white;border:1px solid var(--border);border-radius:12px;padding:25px}
-.field{margin-bottom:20px}
-label{display:block;font-weight:bold;font-size:13px;margin-bottom:8px}
-input,textarea,select{width:100%;padding:13px;border:1px solid #dbe3ef;border-radius:7px;font-size:14px;font-family:Arial,sans-serif;outline:none}
-input:focus,textarea:focus,select:focus{border-color:var(--blue)}
-textarea{resize:vertical;min-height:130px;line-height:1.6}
-#content{min-height:300px}
-small{display:block;color:var(--muted);font-size:12px;margin-top:6px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
-.actions{display:flex;gap:10px;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:20px}
-button{border:0;padding:13px 19px;border-radius:7px;font-weight:bold;cursor:pointer}
-.primary{background:var(--blue);color:white}
-.secondary{background:#e9eef6;color:var(--dark)}
-button:disabled{opacity:.6;cursor:wait}
-#message{margin-top:18px;font-size:14px;line-height:1.5}
-.success{color:#16803c}
-.error{color:#c0392b}
-@media(max-width:650px){.grid{grid-template-columns:1fr}.form-card{padding:18px}header{padding:17px}}
+:root {
+  --blue:#0755c9;
+  --dark:#10213b;
+  --bg:#f3f6fb;
+  --muted:#718096;
+  --border:#e5eaf2;
+  --white:#fff;
+  --green:#12834b;
+  --red:#c62828;
+}
+
+* { box-sizing:border-box; }
+
+body {
+  margin:0;
+  background:var(--bg);
+  color:var(--dark);
+  font-family:Arial, sans-serif;
+}
+
+header {
+  background:var(--white);
+  border-bottom:1px solid var(--border);
+  padding:17px 5%;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+}
+
+.logo {
+  color:var(--blue);
+  font-weight:800;
+  font-size:21px;
+}
+
+header a {
+  color:var(--blue);
+  text-decoration:none;
+  font-weight:bold;
+}
+
+main {
+  max-width:950px;
+  margin:35px auto;
+  padding:0 16px;
+}
+
+h1 {
+  font-size:25px;
+  margin:0 0 8px;
+}
+
+.subtitle {
+  color:var(--muted);
+  margin-bottom:25px;
+}
+
+.card {
+  background:white;
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:25px;
+  box-shadow:0 3px 12px rgba(0,0,0,.03);
+}
+
+.field {
+  margin-bottom:20px;
+}
+
+label {
+  display:block;
+  font-weight:700;
+  margin-bottom:8px;
+  font-size:14px;
+}
+
+input, textarea, select {
+  width:100%;
+  padding:13px;
+  border:1px solid #d9e0eb;
+  border-radius:8px;
+  font-size:15px;
+  font-family:inherit;
+  background:white;
+  color:var(--dark);
+}
+
+input:focus, textarea:focus, select:focus {
+  outline:2px solid #c8dcff;
+  border-color:var(--blue);
+}
+
+textarea {
+  min-height:120px;
+  resize:vertical;
+  line-height:1.6;
+}
+
+#content {
+  min-height:320px;
+}
+
+.help {
+  color:var(--muted);
+  font-size:12px;
+  margin-top:6px;
+}
+
+.grid {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:18px;
+}
+
+.actions {
+  display:flex;
+  gap:12px;
+  flex-wrap:wrap;
+  margin-top:25px;
+}
+
+button {
+  border:0;
+  border-radius:8px;
+  padding:13px 20px;
+  font-weight:bold;
+  font-size:14px;
+  cursor:pointer;
+}
+
+.primary {
+  background:var(--blue);
+  color:white;
+}
+
+.secondary {
+  background:#eaf0f8;
+  color:var(--dark);
+}
+
+button:disabled {
+  opacity:.6;
+  cursor:not-allowed;
+}
+
+#message {
+  display:none;
+  padding:13px;
+  border-radius:8px;
+  margin-bottom:18px;
+  font-size:14px;
+}
+
+#message.success {
+  display:block;
+  color:var(--green);
+  background:#e9f8ef;
+}
+
+#message.error {
+  display:block;
+  color:var(--red);
+  background:#fff0f0;
+}
+
+@media(max-width:650px) {
+  .grid { grid-template-columns:1fr; }
+  .card { padding:18px; }
+  main { margin-top:25px; }
+}
 </style>
 </head>
+
 <body>
 
 <header>
-  <div class="logo">MOZ <span>NOTÍCIAS</span></div>
-  <a href="/admin/">← Voltar ao painel</a>
+  <div class="logo">MOZ NOTÍCIAS</div>
+  <a href="/admin/articles.html">← Voltar às notícias</a>
 </header>
 
 <main>
-  <div class="top">
-    <div>
-      <h1>Nova notícia</h1>
-      <div class="subtitle">Escreve, prepara e publica uma notícia no portal.</div>
-    </div>
+
+  <h1 id="pageTitle">Nova notícia</h1>
+  <div class="subtitle" id="pageSubtitle">
+    Preencha os dados para criar uma publicação.
   </div>
 
-  <div class="form-card">
+  <div class="card">
+
+    <div id="message"></div>
+
     <form id="articleForm">
 
       <div class="field">
         <label for="title">Título da notícia *</label>
-        <input id="title" maxlength="250" required placeholder="Escreve o título da notícia">
+        <input
+          type="text"
+          id="title"
+          maxlength="250"
+          required
+          placeholder="Escreva o título da notícia">
       </div>
 
       <div class="field">
         <label for="summary">Resumo</label>
-        <textarea id="summary" rows="3" placeholder="Breve resumo da notícia"></textarea>
+        <textarea
+          id="summary"
+          placeholder="Breve descrição da notícia"></textarea>
       </div>
 
       <div class="field">
         <label for="content">Conteúdo da notícia *</label>
-        <textarea id="content" required placeholder="Escreve aqui o conteúdo completo da notícia..."></textarea>
-        <small>Por enquanto, escreve o texto simples. O editor avançado será acrescentado numa próxima etapa.</small>
+        <textarea
+          id="content"
+          required
+          placeholder="Escreva o conteúdo completo da notícia"></textarea>
+        <div class="help">
+          Separe os parágrafos com linhas em branco.
+        </div>
       </div>
 
       <div class="field">
-        <label for="image_url">Endereço da imagem</label>
-        <input id="image_url" type="url" placeholder="https://exemplo.com/imagem.jpg">
-        <small>Por enquanto, utiliza um endereço de imagem HTTPS. O envio directo de fotografias será implementado depois.</small>
+        <label for="image_url">Imagem da notícia</label>
+        <input
+          type="url"
+          id="image_url"
+          placeholder="https://exemplo.com/imagem.jpg">
+        <div class="help">
+          Por enquanto, utiliza o endereço HTTPS de uma imagem.
+        </div>
       </div>
 
       <div class="grid">
+
         <div class="field">
           <label for="category_id">Categoria</label>
           <select id="category_id">
-            <option value="">A carregar categorias...</option>
+            <option value="">Sem categoria</option>
           </select>
         </div>
 
         <div class="field">
-          <label for="status">Estado da notícia</label>
+          <label for="status">Estado da publicação</label>
           <select id="status">
-            <option value="draft">Guardar como rascunho</option>
-            <option value="published">Publicar agora</option>
+            <option value="draft">Rascunho</option>
+            <option value="published">Publicado</option>
           </select>
         </div>
+
       </div>
 
       <div class="field">
         <label for="meta_title">Título SEO</label>
-        <input id="meta_title" maxlength="250" placeholder="Título para os motores de pesquisa">
+        <input
+          type="text"
+          id="meta_title"
+          maxlength="250"
+          placeholder="Título para motores de busca">
       </div>
 
       <div class="field">
         <label for="meta_description">Descrição SEO</label>
-        <textarea id="meta_description" rows="3" maxlength="320" placeholder="Descrição que poderá aparecer no Google"></textarea>
+        <textarea
+          id="meta_description"
+          maxlength="320"
+          placeholder="Descrição para o Google"></textarea>
       </div>
 
       <div class="actions">
-        <button class="primary" id="saveButton" type="submit">Guardar notícia</button>
-        <button class="secondary" type="button" onclick="window.location.href='/admin/'">Cancelar</button>
+        <button type="submit" class="primary" id="saveButton">
+          Guardar notícia
+        </button>
+
+        <button
+          type="button"
+          class="secondary"
+          onclick="window.location.href='/admin/articles.html'">
+          Cancelar
+        </button>
       </div>
 
-      <div id="message" role="status"></div>
     </form>
   </div>
 </main>
 
 <script>
+const API = "/api/admin";
+const params = new URLSearchParams(window.location.search);
+const articleId = params.get("id");
+
 const form = document.getElementById("articleForm");
 const saveButton = document.getElementById("saveButton");
 const message = document.getElementById("message");
-const categorySelect = document.getElementById("category_id");
 
-async function verificarAcesso(){
-  try{
-    const response = await fetch("/api/admin/me",{
-      credentials:"same-origin",
-      cache:"no-store"
-    });
+let originalArticle = null;
 
-    const data = await response.json();
+function showMessage(text, type = "error") {
+  message.textContent = text;
+  message.className = type;
+}
 
-    if(!response.ok || !data.success){
-      window.location.href="/admin/";
-      return false;
+async function apiRequest(url, options = {}) {
+  const response = await fetch(url, {
+    credentials: "same-origin",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers || {})
     }
-    return true;
-  }catch(error){
-    message.textContent="Não foi possível verificar a sessão.";
-    message.className="error";
-    return false;
+  });
+
+  let data;
+
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error("O servidor devolveu uma resposta inválida.");
+  }
+
+  if (response.status === 401 || response.status === 403) {
+    window.location.href = "/admin/";
+    throw new Error("Sessão expirada. Entre novamente.");
+  }
+
+  if (!response.ok || data.success === false) {
+    throw new Error(data.error || "Não foi possível concluir a operação.");
+  }
+
+  return data;
+}
+
+async function checkSession() {
+  const data = await apiRequest(API + "/me");
+
+  if (!data.success) {
+    window.location.href = "/admin/";
+    throw new Error("Sessão não autorizada.");
   }
 }
 
-async function carregarCategorias(){
-  try{
-    const response = await fetch("/api/admin/categories",{
-      credentials:"same-origin",
-      cache:"no-store"
-    });
+async function loadCategories() {
+  const categories = await apiRequest(API + "/categories");
 
-    if(response.status===401){
-      window.location.href="/admin/";
-      return;
+  if (!Array.isArray(categories)) {
+    throw new Error("Não foi possível carregar as categorias.");
+  }
+
+  const select = document.getElementById("category_id");
+
+  categories.forEach(category => {
+    const option = document.createElement("option");
+    option.value = category.id;
+    option.textContent = category.name;
+    select.appendChild(option);
+  });
+}
+
+async function loadArticle() {
+  const articles = await apiRequest(API + "/articles");
+
+  if (!Array.isArray(articles)) {
+    throw new Error("Não foi possível carregar a notícia.");
+  }
+
+  originalArticle = articles.find(
+    article => String(article.id) === String(articleId)
+  );
+
+  if (!originalArticle) {
+    throw new Error("A notícia solicitada não foi encontrada.");
+  }
+
+  document.getElementById("title").value =
+    originalArticle.title || "";
+
+  document.getElementById("summary").value =
+    originalArticle.summary || "";
+
+  document.getElementById("content").value =
+    originalArticle.content || "";
+
+  document.getElementById("image_url").value =
+    originalArticle.image_url || "";
+
+  document.getElementById("category_id").value =
+    originalArticle.category_id || "";
+
+  document.getElementById("status").value =
+    originalArticle.status || "draft";
+
+  document.getElementById("meta_title").value =
+    originalArticle.meta_title || "";
+
+  document.getElementById("meta_description").value =
+    originalArticle.meta_description || "";
+
+  document.getElementById("pageTitle").textContent =
+    "Editar notícia";
+
+  document.getElementById("pageSubtitle").textContent =
+    "Altere os dados e guarde as modificações.";
+
+  saveButton.textContent = "Guardar alterações";
+}
+
+async function initialize() {
+  try {
+    await checkSession();
+    await loadCategories();
+
+    if (articleId) {
+      await loadArticle();
     }
 
-    if(!response.ok) throw new Error("Erro ao carregar categorias.");
-
-    const categories = await response.json();
-
-    categorySelect.innerHTML='<option value="">Sem categoria</option>';
-
-    categories.forEach(category=>{
-      const option=document.createElement("option");
-      option.value=category.id;
-      option.textContent=category.name;
-      categorySelect.appendChild(option);
-    });
-
-  }catch(error){
-    categorySelect.innerHTML='<option value="">Não foi possível carregar</option>';
-    message.textContent=error.message;
-    message.className="error";
+  } catch (error) {
+    showMessage(error.message);
+    form.style.display = "none";
   }
 }
 
-form.addEventListener("submit",async function(event){
+form.addEventListener("submit", async event => {
   event.preventDefault();
 
-  const title=document.getElementById("title").value.trim();
-  const summary=document.getElementById("summary").value.trim();
-  const content=document.getElementById("content").value.trim();
-  const image_url=document.getElementById("image_url").value.trim();
-  const category_id=categorySelect.value;
-  const status=document.getElementById("status").value;
-  const meta_title=document.getElementById("meta_title").value.trim();
-  const meta_description=document.getElementById("meta_description").value.trim();
+  saveButton.disabled = true;
+  saveButton.textContent = "A guardar...";
 
-  if(!title || !content){
-    message.textContent="Preenche o título e o conteúdo da notícia.";
-    message.className="error";
-    return;
-  }
+  message.className = "";
+  message.textContent = "";
 
-  saveButton.disabled=true;
-  saveButton.textContent="A guardar...";
-  message.textContent="";
+  const data = {
+    title: document.getElementById("title").value.trim(),
+    summary: document.getElementById("summary").value.trim(),
+    content: document.getElementById("content").value.trim(),
+    image_url: document.getElementById("image_url").value.trim(),
+    category_id: document.getElementById("category_id").value || null,
+    status: document.getElementById("status").value,
+    meta_title: document.getElementById("meta_title").value.trim(),
+    meta_description: document.getElementById("meta_description").value.trim()
+  };
 
-  try{
-    const response=await fetch("/api/admin/articles",{
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      credentials:"same-origin",
-      body:JSON.stringify({
-        title,
-        summary,
-        content,
-        image_url,
-        category_id,
-        status,
-        meta_title,
-        meta_description
-      })
+  try {
+    if (!data.title || !data.content) {
+      throw new Error("O título e o conteúdo são obrigatórios.");
+    }
+
+    if (data.image_url) {
+      const imageUrl = new URL(data.image_url);
+
+      if (imageUrl.protocol !== "https:") {
+        throw new Error("O endereço da imagem deve começar com HTTPS.");
+      }
+    }
+
+    const editing = Boolean(articleId);
+
+    const url = editing
+      ? API + "/articles/" + encodeURIComponent(articleId)
+      : API + "/articles";
+
+    await apiRequest(url, {
+      method: editing ? "PUT" : "POST",
+      body: JSON.stringify(data)
     });
 
-    const data=await response.json();
+    showMessage(
+      editing
+        ? "Notícia actualizada com sucesso!"
+        : "Notícia criada com sucesso!",
+      "success"
+    );
 
-    if(response.status===401){
-      window.location.href="/admin/";
-      return;
-    }
+    saveButton.textContent = "Guardado!";
 
-    if(!response.ok || !data.success){
-      throw new Error(data.error || "Não foi possível guardar a notícia.");
-    }
+    setTimeout(() => {
+      window.location.href = "/admin/articles.html";
+    }, 1000);
 
-    message.textContent=status==="published"
-      ?"Notícia publicada com sucesso!"
-      :"Notícia guardada como rascunho com sucesso!";
-
-    message.className="success";
-    form.reset();
-
-  }catch(error){
-    message.textContent=error.message;
-    message.className="error";
-  }finally{
-    saveButton.disabled=false;
-    saveButton.textContent="Guardar notícia";
+  } catch (error) {
+    showMessage(error.message);
+    saveButton.disabled = false;
+    saveButton.textContent = articleId
+      ? "Guardar alterações"
+      : "Guardar notícia";
   }
 });
 
-(async function iniciar(){
-  const autorizado=await verificarAcesso();
-  if(autorizado) await carregarCategorias();
-})();
+initialize();
 </script>
 
 </body>
 </html>
+
