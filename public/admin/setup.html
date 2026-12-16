@@ -1,0 +1,101 @@
+
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Configurar administrador | MOZ NOTÍCIAS</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5fb;font-family:Arial,sans-serif;display:grid;place-items:center;min-height:100vh;padding:20px;color:#17243b}
+.card{background:white;width:100%;max-width:430px;padding:30px;border-radius:15px;box-shadow:0 10px 35px #15294a12}
+.logo{text-align:center;font-size:23px;font-weight:800;color:#0755c9;margin-bottom:25px}
+h1{font-size:22px;margin:0 0 8px}
+p{font-size:14px;color:#68778e;line-height:1.5}
+label{display:block;font-size:13px;font-weight:bold;margin:17px 0 7px}
+input{width:100%;padding:13px;border:1px solid #dce3ee;border-radius:8px;font-size:14px}
+button{width:100%;padding:14px;background:#0755c9;color:white;border:0;border-radius:8px;font-weight:bold;margin-top:22px;cursor:pointer}
+button:disabled{opacity:.6}
+#result{margin-top:17px;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">MOZ NOTÍCIAS</div>
+  <h1>Primeiro administrador</h1>
+  <p>Configura o acesso privado ao painel administrativo.</p>
+
+  <form id="setupForm">
+    <label>Nome de utilizador</label>
+    <input value="eliseu" name="username" required minlength="3" maxlength="40" autocomplete="username">
+
+    <label>Chave secreta do Cloudflare</label>
+    <input type="password" name="secret" required autocomplete="off">
+
+    <label>Nova palavra-passe</label>
+    <input type="password" name="password" required minlength="12" maxlength="128" autocomplete="new-password">
+
+    <label>Confirmar palavra-passe</label>
+    <input type="password" name="confirmation" required minlength="12" maxlength="128" autocomplete="new-password">
+
+    <button id="submitButton" type="submit">Criar administrador</button>
+  </form>
+
+  <div id="result" role="status"></div>
+</div>
+
+<script>
+document.getElementById("setupForm").addEventListener("submit", async function(event){
+  event.preventDefault();
+
+  const form = event.currentTarget;
+  const data = new FormData(form);
+  const secret = data.get("secret");
+  const password = data.get("password");
+  const confirmation = data.get("confirmation");
+  const result = document.getElementById("result");
+  const button = document.getElementById("submitButton");
+
+  if(password !== confirmation){
+    result.textContent = "As palavras-passe não coincidem.";
+    return;
+  }
+
+  if(password.length < 12){
+    result.textContent = "A palavra-passe deve ter pelo menos 12 caracteres.";
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "A configurar...";
+  result.textContent = "";
+
+  try{
+    const response = await fetch("/api/admin/setup", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        secret:secret,
+        username:data.get("username"),
+        password:password
+      })
+    });
+
+    const answer = await response.json();
+
+    if(!response.ok) throw new Error(answer.error || "Não foi possível configurar.");
+
+    form.reset();
+    result.style.color = "#087b43";
+    result.textContent = "Administrador criado com sucesso! A configuração inicial terminou.";
+  }catch(error){
+    result.style.color = "#c12b36";
+    result.textContent = error.message;
+  }finally{
+    button.disabled = false;
+    button.textContent = "Criar administrador";
+  }
+});
+</script>
+</body>
+</html>
