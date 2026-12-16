@@ -488,11 +488,12 @@ export default {
       }
 
       return env.ASSETS.fetch(request);
-    } catch (error) {
-      return json({
-        success: false,
-        error: "Ocorreu um erro interno no servidor."
-      }, 500);
-    }
-  }
-};
+    
+} catch (error) {
+  console.error("ERRO ADMIN MOZ NOTÍCIAS:", error);
+
+  return json({
+    success: false,
+    error: error.message || "Erro desconhecido"
+  }, 500);
+}
