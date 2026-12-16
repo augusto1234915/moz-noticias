@@ -1,4 +1,3 @@
-
 const COOKIE_NAME = "moz_admin_session";
 const SESSION_SECONDS = 8 * 60 * 60;
 const PBKDF2_ITERATIONS = 100000;
@@ -628,4 +627,3 @@ export default {
     }
   }
 };
-
