@@ -641,6 +641,43 @@ export default {
         });
       }
 
+      // Obter artigo completo pelo slug
+      const articleMatch = url.pathname.match(/^\/api\/article\/([a-z0-9-]+)$/i);
+
+      if (articleMatch && request.method === "GET") {
+        const slug = articleMatch[1];
+
+        const article = await env.DB.prepare(`
+          SELECT
+            articles.id,
+            articles.title,
+            articles.slug,
+            articles.summary,
+            articles.content,
+            articles.image_url,
+            articles.author,
+            articles.published_at,
+            articles.meta_title,
+            articles.meta_description,
+            categories.name AS category
+          FROM articles
+          LEFT JOIN categories
+            ON articles.category_id = categories.id
+          WHERE articles.slug = ?
+            AND articles.status = 'published'
+          LIMIT 1
+        `).bind(slug).first();
+
+        if (!article) {
+          return json({
+            success: false,
+            error: "Notícia não encontrada."
+          }, 404);
+        }
+
+        return json(article);
+      }
+
       if (url.pathname === "/api/articles" && request.method === "GET") {
         const result = await env.DB.prepare(`
           SELECT
