@@ -1,0 +1,223 @@
+
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel Administrativo | MOZ NOTÍCIAS</title>
+<style>
+:root {
+  --blue:#0755c9;
+  --dark:#10213b;
+  --bg:#f3f6fb;
+  --muted:#718096;
+  --white:#fff;
+  --border:#e5eaf2;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:Arial,Helvetica,sans-serif;
+  background:var(--bg);
+  color:var(--dark);
+}
+.layout{display:flex;min-height:100vh}
+.sidebar{
+  width:250px;
+  background:#10213b;
+  color:white;
+  padding:25px 17px;
+  flex-shrink:0;
+}
+.logo{font-size:23px;font-weight:800;margin:5px 8px 35px}
+.logo span{color:#54a2ff}
+.menu-title{
+  color:#8295b4;
+  font-size:11px;
+  font-weight:bold;
+  margin:25px 10px 10px;
+  letter-spacing:1px;
+}
+.menu a{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  color:#cbd5e1;
+  padding:13px 12px;
+  margin:4px 0;
+  border-radius:8px;
+  text-decoration:none;
+  font-size:14px;
+}
+.menu a.active,.menu a:hover{
+  background:#0755c9;
+  color:white;
+}
+.main{flex:1;min-width:0}
+.topbar{
+  height:75px;
+  background:white;
+  border-bottom:1px solid var(--border);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:0 30px;
+}
+.topbar strong{font-size:15px}
+.admin{font-size:13px;color:var(--muted)}
+.content{padding:30px;max-width:1250px;margin:auto}
+.heading{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:15px;
+  flex-wrap:wrap;
+  margin-bottom:25px;
+}
+h1{font-size:25px;margin:0 0 7px}
+.subtitle{color:var(--muted);font-size:14px}
+.btn{
+  border:0;
+  background:var(--blue);
+  color:white;
+  padding:12px 17px;
+  border-radius:7px;
+  font-weight:bold;
+  cursor:pointer;
+}
+.cards{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:18px;
+  margin-bottom:25px;
+}
+.card{
+  background:white;
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:22px;
+}
+.card-label{font-size:13px;color:var(--muted)}
+.card-value{font-size:29px;font-weight:bold;margin-top:12px}
+.panel{
+  background:white;
+  border:1px solid var(--border);
+  border-radius:12px;
+  overflow:hidden;
+}
+.panel-head{
+  padding:20px;
+  border-bottom:1px solid var(--border);
+  font-weight:bold;
+}
+.empty{
+  text-align:center;
+  padding:45px 20px;
+  color:var(--muted);
+  font-size:14px;
+}
+.status{font-size:12px;color:var(--muted);margin-top:15px}
+@media(max-width:800px){
+  .sidebar{width:70px;padding:20px 8px}
+  .logo{font-size:0;text-align:center;margin:5px 0 30px}
+  .logo span{font-size:22px}
+  .menu-title{font-size:0;margin:20px 0}
+  .menu a{justify-content:center;font-size:0;padding:14px 5px}
+  .menu a span{font-size:19px}
+  .content{padding:20px 14px}
+  .topbar{padding:0 15px}
+  .cards{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="logo">MOZ <span>NOTÍCIAS</span></div>
+    <div class="menu-title">PRINCIPAL</div>
+    <nav class="menu">
+      <a class="active" href="/admin/"><span>▦</span> Painel</a>
+      <a href="#noticias"><span>▤</span> Notícias</a>
+      <a href="#nova-noticia"><span>＋</span> Nova notícia</a>
+    </nav>
+    <div class="menu-title">GESTÃO</div>
+    <nav class="menu">
+      <a href="#categorias"><span>▣</span> Categorias</a>
+      <a href="#imagens"><span>▧</span> Imagens</a>
+      <a href="#seo"><span>⌕</span> SEO</a>
+      <a href="#definicoes"><span>⚙</span> Definições</a>
+    </nav>
+    <div class="menu-title">PORTAL</div>
+    <nav class="menu">
+      <a href="/" target="_blank"><span>↗</span> Ver portal</a>
+    </nav>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <strong>Administração</strong>
+      <div class="admin">MOZ NOTÍCIAS · Administrador</div>
+    </header>
+
+    <section class="content">
+      <div class="heading">
+        <div>
+          <h1>Painel de controlo</h1>
+          <div class="subtitle">Gestão do portal MOZ NOTÍCIAS</div>
+        </div>
+        <button class="btn" onclick="alert('A publicação será activada na próxima etapa.')">
+          + Nova notícia
+        </button>
+      </div>
+
+      <div class="cards">
+        <div class="card">
+          <div class="card-label">Total de artigos</div>
+          <div class="card-value" id="total">—</div>
+        </div>
+        <div class="card">
+          <div class="card-label">Estado da base de dados</div>
+          <div class="card-value" id="database" style="font-size:19px">A verificar...</div>
+        </div>
+        <div class="card">
+          <div class="card-label">Portal</div>
+          <div class="card-value" style="font-size:19px">Online</div>
+        </div>
+      </div>
+
+      <div class="panel" id="noticias">
+        <div class="panel-head">Últimas notícias</div>
+        <div class="empty" id="message">A carregar informações...</div>
+      </div>
+      <div class="status">Versão inicial do painel administrativo MOZ NOTÍCIAS.</div>
+    </section>
+  </main>
+</div>
+
+<script>
+async function carregarPainel(){
+  const total = document.getElementById("total");
+  const database = document.getElementById("database");
+  const message = document.getElementById("message");
+
+  try {
+    const response = await fetch("/api/status", {
+      cache:"no-store"
+    });
+    if(!response.ok) throw new Error("Falha na ligação");
+
+    const data = await response.json();
+    if(!data.success) throw new Error(data.error || "Erro na base de dados");
+
+    total.textContent = data.total_artigos;
+    database.textContent = "Ligada";
+    message.textContent = "Base de dados ligada correctamente. A gestão de notícias será activada na próxima etapa.";
+  } catch(error) {
+    database.textContent = "Indisponível";
+    message.textContent = "Não foi possível carregar os dados. Verifica a ligação ao servidor.";
+  }
+}
+carregarPainel();
+</script>
+</body>
+</html>
