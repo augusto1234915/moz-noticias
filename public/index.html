@@ -426,6 +426,15 @@ function categoryName(article){
   return article.category || "Notícias";
 }
 
+function normalizeCategory(value){
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-");
+}
+
 function card(article){
   const image = article.image_url
     ? `<img class="news-image" src="${escapeHTML(article.image_url)}" alt="${escapeHTML(article.title)}" loading="lazy">`
@@ -473,9 +482,9 @@ async function loadHome(){
     const category = new URLSearchParams(location.search).get("categoria");
 
     if(category){
+      const normalizedFilter = normalizeCategory(category);
       const filtered = articles.filter(article =>
-        String(article.category || "").toLowerCase()
-          .normalize("NFD").replace(/[\u0300-\u036f]/g,"") === category
+        normalizeCategory(article.category_slug || article.category) === normalizedFilter
       );
 
       $("homeView").innerHTML = `
@@ -501,12 +510,14 @@ async function loadHome(){
     );
 
     const sports = articles.filter(article =>
-      String(article.category || "").toLowerCase() === "desporto"
+      ["desporto"].includes(
+        normalizeCategory(article.category_slug || article.category)
+      )
     );
 
     const jobs = articles.filter(article =>
-      ["emprego","vagas"].includes(
-        String(article.category || "").toLowerCase()
+      ["emprego", "vagas"].includes(
+        normalizeCategory(article.category_slug || article.category)
       )
     );
 
@@ -580,6 +591,12 @@ async function loadArticle(slug){
       </article>
     `;
 
+    showCards(
+      $("relatedNews"),
+      Array.isArray(article.related) ? article.related : [],
+      "Ainda não existem outras notícias disponíveis."
+    );
+
   }catch(error){
     console.error(error);
     $("articleView").innerHTML = `
@@ -588,12 +605,7 @@ async function loadArticle(slug){
         <p>Esta notícia pode ter sido removida ou não está disponível.</p>
         <a href="/" class="back-link">← Voltar ao início</a>
       </div>
-    `; 
-        showCards(
-      $("relatedNews"),
-      article.related || [],
-      "Ainda não existem outras notícias disponíveis."
-    );
+    `;
   }
 }
 
