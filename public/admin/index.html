@@ -241,6 +241,7 @@ h1{font-size:25px;margin:0 0 7px}
         type="text"
         autocomplete="username"
         placeholder="Nome de utilizador"
+        maxlength="40"
         required
       >
 
@@ -250,6 +251,8 @@ h1{font-size:25px;margin:0 0 7px}
         type="password"
         autocomplete="current-password"
         placeholder="A tua palavra-passe"
+        minlength="12"
+        maxlength="128"
         required
       >
 
@@ -258,7 +261,7 @@ h1{font-size:25px;margin:0 0 7px}
       </button>
     </form>
 
-    <div id="loginMessage" role="alert"></div>
+    <div id="loginMessage" role="alert" aria-live="polite"></div>
 
     <div class="login-footer">
       MOZ NOTÍCIAS · Acesso restrito
@@ -397,12 +400,21 @@ async function verificarSessao(){
       return;
     }
 
+    const identity = document.getElementById("adminIdentity");
+    if(identity && data.user && data.user.username){
+      identity.textContent = data.user.username + " · Administrador";
+    }
+
     mostrarPainel();
 
   }catch(error){
     mostrarLogin("Não foi possível contactar o servidor. Tenta novamente.");
   }
 }
+
+loginForm.addEventListener("input", function(){
+  loginMessage.textContent = "";
+});
 
 loginForm.addEventListener("submit", async function(event){
   event.preventDefault();
