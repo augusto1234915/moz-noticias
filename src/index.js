@@ -1,7 +1,7 @@
 
 const COOKIE_NAME = "moz_admin_session";
 const SESSION_SECONDS = 8 * 60 * 60;
-const PBKDF2_ITERATIONS = 210000;
+const PBKDF2_ITERATIONS = 100000;
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -34,6 +34,7 @@ function randomBytes(length) {
 
 async function passwordHash(password) {
   const salt = randomBytes(16);
+
   const key = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(password),
@@ -55,7 +56,14 @@ async function passwordHash(password) {
 async function verifyPassword(password, stored) {
   try {
     const [algorithm, iterations, saltText, hashText] = stored.split("$");
+
     if (algorithm !== "pbkdf2") return false;
+
+    const count = Number(iterations);
+
+    if (!Number.isInteger(count) || count < 1 || count > 100000) {
+      return false;
+    }
 
     const key = await crypto.subtle.importKey(
       "raw",
@@ -68,7 +76,7 @@ async function verifyPassword(password, stored) {
     const bits = await crypto.subtle.deriveBits({
       name: "PBKDF2",
       salt: fromBase64url(saltText),
-      iterations: Number(iterations),
+      iterations: count,
       hash: "SHA-256"
     }, key, 256);
 
@@ -78,9 +86,11 @@ async function verifyPassword(password, stored) {
     if (actual.length !== expected.length) return false;
 
     let difference = 0;
+
     for (let i = 0; i < actual.length; i++) {
       difference |= actual[i] ^ expected[i];
     }
+
     return difference === 0;
   } catch {
     return false;
@@ -93,11 +103,15 @@ async function hmac(value, secret) {
     new TextEncoder().encode(secret),
     { name: "HMAC", hash: "SHA-256" },
     false,
-    ["sign", "verify"]
+    ["sign"]
   );
 
   return new Uint8Array(
-    await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value))
+    await crypto.subtle.sign(
+      "HMAC",
+      key,
+      new TextEncoder().encode(value)
+    )
   );
 }
 
@@ -109,14 +123,18 @@ async function createSession(userId, env) {
     }))
   );
 
-  const signature = base64url(await hmac(payload, env.ADMIN_SETUP_SECRET));
+  const signature = base64url(
+    await hmac(payload, env.ADMIN_SETUP_SECRET)
+  );
 
   return `${payload}.${signature}`;
 }
 
 async function readSession(request, env) {
   const cookie = request.headers.get("Cookie") || "";
-  const item = cookie.split(";").map(v => v.trim())
+
+  const item = cookie.split(";")
+    .map(v => v.trim())
     .find(v => v.startsWith(COOKIE_NAME + "="));
 
   if (!item) return null;
@@ -124,16 +142,22 @@ async function readSession(request, env) {
   try {
     const token = item.slice(COOKIE_NAME.length + 1);
     const [payload, signature] = token.split(".");
+
     if (!payload || !signature) return null;
 
-    const expected = base64url(await hmac(payload, env.ADMIN_SETUP_SECRET));
+    const expected = base64url(
+      await hmac(payload, env.ADMIN_SETUP_SECRET)
+    );
+
     if (signature !== expected) return null;
 
     const data = JSON.parse(
       new TextDecoder().decode(fromBase64url(payload))
     );
 
-    if (!data.id || data.exp < Math.floor(Date.now() / 1000)) return null;
+    if (!data.id || data.exp < Math.floor(Date.now() / 1000)) {
+      return null;
+    }
 
     return data;
   } catch {
@@ -151,6 +175,7 @@ function clearCookie() {
 
 function sameOrigin(request) {
   const origin = request.headers.get("Origin");
+
   if (!origin) return false;
 
   try {
@@ -184,19 +209,28 @@ async function adminRouter(request, env, url) {
   const method = request.method;
 
   if (!env.ADMIN_SETUP_SECRET) {
-    return json({ success: false, error: "Segredo administrativo não configurado." }, 500);
+    return json({
+      success: false,
+      error: "Segredo administrativo não configurado."
+    }, 500);
   }
 
   if (method !== "GET" && !sameOrigin(request)) {
-    return json({ success: false, error: "Origem não autorizada." }, 403);
+    return json({
+      success: false,
+      error: "Origem não autorizada."
+    }, 403);
   }
 
-  // Configurar o primeiro administrador. Só funciona uma vez.
+  // Configurar primeiro administrador
   if (path === "/api/admin/setup" && method === "POST") {
     const data = await bodyJson(request);
 
     if (!data || data.secret !== env.ADMIN_SETUP_SECRET) {
-      return json({ success: false, error: "Chave de configuração inválida." }, 403);
+      return json({
+        success: false,
+        error: "Chave de configuração inválida."
+      }, 403);
     }
 
     const existing = await env.DB.prepare(
@@ -204,18 +238,27 @@ async function adminRouter(request, env, url) {
     ).first();
 
     if (existing.total > 0) {
-      return json({ success: false, error: "O administrador já foi configurado." }, 409);
+      return json({
+        success: false,
+        error: "O administrador já foi configurado."
+      }, 409);
     }
 
     const username = String(data.username || "").trim();
     const password = String(data.password || "");
 
     if (!/^[a-zA-Z0-9_.-]{3,40}$/.test(username)) {
-      return json({ success: false, error: "Nome de utilizador inválido. Usa 3 a 40 caracteres." }, 400);
+      return json({
+        success: false,
+        error: "Nome de utilizador inválido. Usa 3 a 40 caracteres."
+      }, 400);
     }
 
     if (password.length < 12 || password.length > 128) {
-      return json({ success: false, error: "A palavra-passe deve ter entre 12 e 128 caracteres." }, 400);
+      return json({
+        success: false,
+        error: "A palavra-passe deve ter entre 12 e 128 caracteres."
+      }, 400);
     }
 
     const hash = await passwordHash(password);
@@ -225,16 +268,27 @@ async function adminRouter(request, env, url) {
         "INSERT INTO users (username, password_hash, role) VALUES (?, ?, 'admin')"
       ).bind(username, hash).run();
 
-      return json({ success: true, message: "Administrador criado com sucesso." }, 201);
-    } catch {
-      return json({ success: false, error: "Não foi possível criar o administrador." }, 500);
+      return json({
+        success: true,
+        message: "Administrador criado com sucesso."
+      }, 201);
+    } catch (error) {
+      console.error("Erro ao criar administrador:", error);
+
+      return json({
+        success: false,
+        error: "Não foi possível criar o administrador."
+      }, 500);
     }
   }
 
   // Login
   if (path === "/api/admin/login" && method === "POST") {
     const data = await bodyJson(request);
-    if (!data) return json({ success: false, error: "Pedido inválido." }, 400);
+
+    if (!data) {
+      return json({ success: false, error: "Pedido inválido." }, 400);
+    }
 
     const username = String(data.username || "").trim();
     const password = String(data.password || "");
@@ -248,14 +302,20 @@ async function adminRouter(request, env, url) {
     ).bind(username).first();
 
     if (!user || !await verifyPassword(password, user.password_hash)) {
-      return json({ success: false, error: "Utilizador ou palavra-passe incorrectos." }, 401);
+      return json({
+        success: false,
+        error: "Utilizador ou palavra-passe incorrectos."
+      }, 401);
     }
 
     const token = await createSession(user.id, env);
 
     return json({
       success: true,
-      user: { username: user.username, role: user.role }
+      user: {
+        username: user.username,
+        role: user.role
+      }
     }, 200, {
       "Set-Cookie": sessionCookie(token)
     });
@@ -272,19 +332,36 @@ async function adminRouter(request, env, url) {
   const session = await readSession(request, env);
 
   if (path === "/api/admin/me" && method === "GET") {
-    if (!session) return json({ success: false, authenticated: false }, 401);
+    if (!session) {
+      return json({
+        success: false,
+        authenticated: false
+      }, 401);
+    }
 
     const user = await env.DB.prepare(
       "SELECT id, username, role FROM users WHERE id = ?"
     ).bind(session.id).first();
 
-    if (!user) return json({ success: false, authenticated: false }, 401);
+    if (!user) {
+      return json({
+        success: false,
+        authenticated: false
+      }, 401);
+    }
 
-    return json({ success: true, authenticated: true, user });
+    return json({
+      success: true,
+      authenticated: true,
+      user
+    });
   }
 
   if (!session) {
-    return json({ success: false, error: "É necessário iniciar sessão." }, 401);
+    return json({
+      success: false,
+      error: "É necessário iniciar sessão."
+    }, 401);
   }
 
   const currentUser = await env.DB.prepare(
@@ -292,10 +369,13 @@ async function adminRouter(request, env, url) {
   ).bind(session.id).first();
 
   if (!currentUser || currentUser.role !== "admin") {
-    return json({ success: false, error: "Acesso não autorizado." }, 403);
+    return json({
+      success: false,
+      error: "Acesso não autorizado."
+    }, 403);
   }
 
-  // Listar todas as notícias, incluindo rascunhos
+  // Listar notícias
   if (path === "/api/admin/articles" && method === "GET") {
     const result = await env.DB.prepare(`
       SELECT a.*, c.name AS category
@@ -310,7 +390,10 @@ async function adminRouter(request, env, url) {
   // Criar notícia
   if (path === "/api/admin/articles" && method === "POST") {
     const data = await bodyJson(request);
-    if (!data) return json({ success: false, error: "Dados inválidos." }, 400);
+
+    if (!data) {
+      return json({ success: false, error: "Dados inválidos." }, 400);
+    }
 
     const title = String(data.title || "").trim();
     const content = String(data.content || "").trim();
@@ -320,18 +403,32 @@ async function adminRouter(request, env, url) {
     const categoryId = Number(data.category_id) || null;
 
     if (!title || title.length > 250 || !content) {
-      return json({ success: false, error: "O título e o conteúdo são obrigatórios." }, 400);
+      return json({
+        success: false,
+        error: "O título e o conteúdo são obrigatórios."
+      }, 400);
     }
 
     if (image && !/^https:\/\/[^\s]+$/i.test(image)) {
-      return json({ success: false, error: "O endereço da imagem deve começar por https://." }, 400);
+      return json({
+        success: false,
+        error: "O endereço da imagem deve começar por https://."
+      }, 400);
     }
 
     const baseSlug = makeSlug(data.slug || title);
-    if (!baseSlug) return json({ success: false, error: "Título inválido para criar o endereço." }, 400);
+
+    if (!baseSlug) {
+      return json({
+        success: false,
+        error: "Título inválido para criar o endereço."
+      }, 400);
+    }
 
     const slug = `${baseSlug}-${Date.now().toString(36)}`;
-    const publishedAt = status === "published" ? new Date().toISOString() : null;
+    const publishedAt = status === "published"
+      ? new Date().toISOString()
+      : null;
 
     const result = await env.DB.prepare(`
       INSERT INTO articles
@@ -351,7 +448,11 @@ async function adminRouter(request, env, url) {
       publishedAt
     ).run();
 
-    return json({ success: true, id: result.meta.last_row_id, slug }, 201);
+    return json({
+      success: true,
+      id: result.meta.last_row_id,
+      slug
+    }, 201);
   }
 
   // Editar notícia
@@ -360,7 +461,10 @@ async function adminRouter(request, env, url) {
   if (articleMatch && method === "PUT") {
     const id = Number(articleMatch[1]);
     const data = await bodyJson(request);
-    if (!data) return json({ success: false, error: "Dados inválidos." }, 400);
+
+    if (!data) {
+      return json({ success: false, error: "Dados inválidos." }, 400);
+    }
 
     const title = String(data.title || "").trim();
     const content = String(data.content || "").trim();
@@ -370,20 +474,32 @@ async function adminRouter(request, env, url) {
     const categoryId = Number(data.category_id) || null;
 
     if (!title || title.length > 250 || !content) {
-      return json({ success: false, error: "O título e o conteúdo são obrigatórios." }, 400);
+      return json({
+        success: false,
+        error: "O título e o conteúdo são obrigatórios."
+      }, 400);
     }
 
     if (image && !/^https:\/\/[^\s]+$/i.test(image)) {
-      return json({ success: false, error: "O endereço da imagem deve começar por https://." }, 400);
+      return json({
+        success: false,
+        error: "O endereço da imagem deve começar por https://."
+      }, 400);
     }
 
     const existing = await env.DB.prepare(
       "SELECT id, published_at FROM articles WHERE id = ?"
     ).bind(id).first();
 
-    if (!existing) return json({ success: false, error: "Notícia não encontrada." }, 404);
+    if (!existing) {
+      return json({
+        success: false,
+        error: "Notícia não encontrada."
+      }, 404);
+    }
 
     const slug = makeSlug(data.slug || title) + "-" + id;
+
     const publishedAt = status === "published"
       ? (existing.published_at || new Date().toISOString())
       : null;
@@ -408,21 +524,31 @@ async function adminRouter(request, env, url) {
       id
     ).run();
 
-    return json({ success: true, message: "Notícia actualizada." });
+    return json({
+      success: true,
+      message: "Notícia actualizada."
+    });
   }
 
   // Apagar notícia
   if (articleMatch && method === "DELETE") {
     const id = Number(articleMatch[1]);
+
     const result = await env.DB.prepare(
       "DELETE FROM articles WHERE id = ?"
     ).bind(id).run();
 
     if (!result.meta.changes) {
-      return json({ success: false, error: "Notícia não encontrada." }, 404);
+      return json({
+        success: false,
+        error: "Notícia não encontrada."
+      }, 404);
     }
 
-    return json({ success: true, message: "Notícia eliminada." });
+    return json({
+      success: true,
+      message: "Notícia eliminada."
+    });
   }
 
   // Categorias para administração
@@ -434,7 +560,10 @@ async function adminRouter(request, env, url) {
     return json(result.results);
   }
 
-  return json({ success: false, error: "Rota não encontrada." }, 404);
+  return json({
+    success: false,
+    error: "Rota não encontrada."
+  }, 404);
 }
 
 export default {
@@ -447,9 +576,9 @@ export default {
       }
 
       if (url.pathname === "/api/status" && request.method === "GET") {
-        const result = await env.DB
-          .prepare("SELECT COUNT(*) AS total FROM articles")
-          .first();
+        const result = await env.DB.prepare(
+          "SELECT COUNT(*) AS total FROM articles"
+        ).first();
 
         return json({
           success: true,
@@ -487,7 +616,6 @@ export default {
         return json(result.results);
       }
 
-      
       return env.ASSETS.fetch(request);
 
     } catch (error) {
