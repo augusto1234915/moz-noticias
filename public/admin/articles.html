@@ -1,0 +1,176 @@
+
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gestão de Notícias | MOZ NOTÍCIAS</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Arial,sans-serif;background:#f3f6fb;color:#17243a}
+    header{background:#123b70;color:white;padding:20px}
+    header h2{margin:0}
+    main{max-width:1100px;margin:30px auto;padding:0 16px}
+    .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+    button,.btn{border:0;border-radius:6px;padding:11px 16px;background:#1769d2;color:white;cursor:pointer;text-decoration:none;font-weight:bold}
+    button:disabled{opacity:.5;cursor:not-allowed}
+    .secondary{background:#64748b}
+    .danger{background:#c62828}
+    .table-wrap{background:white;margin-top:20px;border-radius:10px;overflow-x:auto;box-shadow:0 2px 10px #0000000d}
+    table{width:100%;border-collapse:collapse;min-width:700px}
+    th,td{text-align:left;padding:14px;border-bottom:1px solid #e8edf4}
+    th{background:#edf3fa}
+    .status{padding:5px 9px;border-radius:20px;font-size:12px;background:#fff1cc;color:#805800}
+    .published{background:#d9f5e5;color:#17663b}
+    .actions{display:flex;gap:7px;flex-wrap:wrap}
+    .message{padding:15px;background:white;border-radius:8px;margin-top:15px}
+    @media(max-width:600px){main{margin:18px auto}.top h1{font-size:22px}}
+  </style>
+</head>
+<body>
+<header>
+  <h2>MOZ NOTÍCIAS — Administração</h2>
+</header>
+
+<main>
+  <div class="top">
+    <h1>Gestão de Notícias</h1>
+    <div>
+      <a class="btn secondary" href="/admin/">Painel</a>
+      <a class="btn" href="/admin/article.html">+ Nova notícia</a>
+    </div>
+  </div>
+
+  <div id="message" class="message">A carregar notícias...</div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Título</th>
+          <th>Categoria</th>
+          <th>Estado</th>
+          <th>Data</th>
+          <th>Acções</th>
+        </tr>
+      </thead>
+      <tbody id="articlesList"></tbody>
+    </table>
+  </div>
+</main>
+
+<script>
+const message = document.getElementById("message");
+const list = document.getElementById("articlesList");
+
+async function verificarSessao(){
+  try{
+    const response = await fetch("/api/admin/me", {
+      credentials:"same-origin",
+      cache:"no-store"
+    });
+
+    if(!response.ok){
+      window.location.href="/admin/";
+      return false;
+    }
+    return true;
+  }catch(error){
+    message.textContent="Não foi possível verificar a sessão.";
+    return false;
+  }
+}
+
+function escapar(value){
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  })[char]);
+}
+
+function formatarData(data){
+  if(!data) return "—";
+  const date = new Date(data.replace(" ","T")+"Z");
+  return isNaN(date) ? escapar(data) : date.toLocaleDateString("pt-MZ");
+}
+
+async function carregarNoticias(){
+  if(!await verificarSessao()) return;
+
+  try{
+    const response = await fetch("/api/admin/articles", {
+      credentials:"same-origin",
+      cache:"no-store"
+    });
+
+    if(response.status===401){
+      window.location.href="/admin/";
+      return;
+    }
+
+    if(!response.ok) throw new Error("Erro ao consultar as notícias.");
+
+    const articles = await response.json();
+
+    if(!Array.isArray(articles)){
+      throw new Error("Formato de resposta inesperado do servidor.");
+    }
+
+    message.textContent = articles.length
+      ? articles.length+" notícia(s) encontrada(s)."
+      : "Ainda não existem notícias.";
+
+    list.innerHTML = articles.map(article => {
+      const publicado = article.status === "published";
+      return `
+        <tr>
+          <td>${escapar(article.title)}</td>
+          <td>${escapar(article.category || "Sem categoria")}</td>
+          <td><span class="status ${publicado ? "published" : ""}">
+            ${publicado ? "Publicado" : "Rascunho"}
+          </span></td>
+          <td>${formatarData(article.created_at)}</td>
+          <td>
+            <div class="actions">
+              <button class="secondary" onclick="editar(${Number(article.id)})">Editar</button>
+              <button class="danger" onclick="eliminar(${Number(article.id)})">Eliminar</button>
+            </div>
+          </td>
+        </tr>`;
+    }).join("");
+
+  }catch(error){
+    message.textContent = error.message;
+  }
+}
+
+function editar(id){
+  window.location.href="/admin/article.html?id="+encodeURIComponent(id);
+}
+
+async function eliminar(id){
+  if(!confirm("Tens a certeza de que pretendes eliminar esta notícia?")) return;
+
+  try{
+    const response = await fetch("/api/admin/articles/"+id, {
+      method:"DELETE",
+      credentials:"same-origin"
+    });
+
+    const result = await response.json().catch(()=>({}));
+
+    if(!response.ok){
+      throw new Error(result.error || "Não foi possível eliminar a notícia.");
+    }
+
+    message.textContent="Notícia eliminada com sucesso.";
+    carregarNoticias();
+
+  }catch(error){
+    alert(error.message);
+  }
+}
+
+carregarNoticias();
+</script>
+</body>
+</html>
