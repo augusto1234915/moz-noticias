@@ -4,142 +4,417 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#082b59">
-<meta name="description" content="MOZ NOTÍCIAS — Informação actualizada de Moçambique e do mundo.">
-<title>MOZ NOTÍCIAS | Informação em primeiro lugar</title>
+<meta name="theme-color" content="#0755c9">
+
+<title>MOZ NOTÍCIAS | Informação de Moçambique e do Mundo</title>
+<meta name="description" content="Acompanhe as últimas notícias de Moçambique e do mundo. Política, economia, sociedade, desporto e oportunidades de emprego.">
 
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:Arial,Helvetica,sans-serif;background:#f3f5f8;color:#172033}
-header{background:#082b59;color:white}
-.top{background:#061d3c;padding:9px 5%;font-size:12px}
-.brand{padding:24px 5%;display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}
-.logo{font-size:30px;font-weight:900;letter-spacing:-1px}
-.logo span{color:#f5bd35}
-.slogan{font-size:12px;color:#d7e4f5;margin-top:5px}
-nav{background:#0c3972;padding:0 5%;display:flex;gap:25px;overflow-x:auto}
-nav a{color:white;text-decoration:none;padding:15px 0;font-size:13px;font-weight:bold;white-space:nowrap}
-nav a:hover{color:#f5bd35}
-.breaking{background:#fff;padding:13px 5%;display:flex;gap:12px;align-items:center;border-bottom:1px solid #e2e6ec;font-size:13px}
-.breaking strong{background:#d92525;color:white;padding:7px 10px;border-radius:3px}
-main{max-width:1200px;margin:30px auto;padding:0 18px}
-.welcome{background:white;padding:35px;border-radius:9px;border:1px solid #e5e9ef}
-.welcome h1{font-size:30px;color:#082b59;margin-bottom:12px}
-.welcome p{color:#657187;line-height:1.7}
-.section{margin-top:30px}
-.section h2{font-size:19px;color:#082b59;border-left:4px solid #e6ad28;padding-left:12px;margin-bottom:17px}
-.news-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
-.news-card{background:white;border:1px solid #e5e9ef;border-radius:9px;overflow:hidden;transition:.2s}
-.news-card:hover{transform:translateY(-3px);box-shadow:0 5px 18px #00000012}
-.news-card img{width:100%;height:190px;object-fit:cover;background:#e8edf4}
-.news-body{padding:17px}
-.category{color:#0755c9;font-size:11px;font-weight:bold;text-transform:uppercase}
-.news-body h3{font-size:18px;line-height:1.4;margin:9px 0}
-.news-body h3 a{color:#10213b;text-decoration:none}
-.news-body h3 a:hover{color:#0755c9}
-.news-body p{font-size:13px;color:#657187;line-height:1.6}
-.news-date{font-size:11px;color:#8993a3;margin-top:13px}
-.read-more{display:inline-block;margin-top:13px;color:#0755c9;font-weight:bold;font-size:13px;text-decoration:none}
-.empty{background:white;border:1px solid #e5e9ef;padding:30px;border-radius:8px;color:#687589;text-align:center;line-height:1.7}
-.article-page{background:white;border:1px solid #e5e9ef;border-radius:9px;padding:30px}
-.article-page h1{font-size:34px;color:#082b59;line-height:1.25;margin:12px 0}
-.article-meta{color:#7b8798;font-size:12px;margin:15px 0 22px}
-.article-cover{width:100%;max-height:480px;object-fit:cover;border-radius:8px;margin-bottom:25px}
-.article-summary{font-size:19px;line-height:1.7;color:#526176;margin-bottom:25px;font-weight:500}
-.article-content{font-size:17px;line-height:1.9;color:#29364a;white-space:pre-wrap;overflow-wrap:anywhere}
-.back-link{display:inline-block;color:#0755c9;text-decoration:none;font-weight:bold;margin-bottom:20px}
-.loading{padding:30px;background:white;border-radius:8px;text-align:center;color:#687589}
-footer{margin-top:60px;background:#061d3c;color:#dce6f4;padding:30px 5%;text-align:center;font-size:12px;line-height:2}
-@media(max-width:850px){.news-grid{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:600px){
-.logo{font-size:25px}
-.welcome{padding:24px}
-.welcome h1{font-size:24px}
-nav{gap:20px}
-.news-grid{grid-template-columns:1fr}
-.article-page{padding:20px}
-.article-page h1{font-size:26px}
-.article-content{font-size:16px}
+:root{
+  --blue:#0755c9;
+  --dark:#10213b;
+  --text:#243247;
+  --muted:#718096;
+  --bg:#f3f6fb;
+  --white:#fff;
+  --border:#e5eaf2;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:Arial,Helvetica,sans-serif;
+  background:var(--bg);
+  color:var(--text);
+}
+a{text-decoration:none;color:inherit}
+.topbar{
+  background:#10213b;
+  color:#fff;
+  padding:9px 5%;
+  font-size:12px;
+  display:flex;
+  justify-content:space-between;
+  gap:12px;
+}
+header{
+  background:#fff;
+  border-bottom:1px solid var(--border);
+}
+.header-inner{
+  max-width:1200px;
+  margin:auto;
+  padding:19px 18px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:20px;
+}
+.logo{
+  font-size:27px;
+  font-weight:900;
+  color:var(--blue);
+  letter-spacing:-1px;
+}
+.logo span{color:var(--dark)}
+.tagline{
+  font-size:11px;
+  color:var(--muted);
+  margin-top:4px;
+}
+nav{
+  background:var(--blue);
+  color:#fff;
+}
+.nav-inner{
+  max-width:1200px;
+  margin:auto;
+  padding:0 18px;
+  display:flex;
+  gap:0;
+  overflow-x:auto;
+  scrollbar-width:none;
+}
+.nav-inner a{
+  padding:15px 17px;
+  font-size:13px;
+  font-weight:bold;
+  white-space:nowrap;
+}
+.nav-inner a:hover{background:#0645a5}
+.breaking{
+  max-width:1200px;
+  margin:18px auto 0;
+  padding:0 18px;
+}
+.breaking-inner{
+  background:#fff;
+  border:1px solid var(--border);
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:12px 15px;
+  border-radius:7px;
+  overflow:hidden;
+}
+.breaking-label{
+  background:#dc2626;
+  color:#fff;
+  padding:6px 9px;
+  border-radius:3px;
+  font-size:10px;
+  font-weight:bold;
+  white-space:nowrap;
+}
+#breakingText{
+  font-size:13px;
+  font-weight:bold;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.container{
+  max-width:1200px;
+  margin:25px auto;
+  padding:0 18px;
+}
+.section-title{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  border-left:4px solid var(--blue);
+  padding-left:12px;
+  margin:30px 0 17px;
+}
+.section-title h2{
+  font-size:19px;
+  margin:0;
+  color:var(--dark);
+}
+.section-title a{
+  font-size:12px;
+  color:var(--blue);
+  font-weight:bold;
+}
+.news-grid{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:19px;
+}
+.news-card{
+  background:#fff;
+  border:1px solid var(--border);
+  border-radius:8px;
+  overflow:hidden;
+  transition:.2s;
+}
+.news-card:hover{
+  transform:translateY(-3px);
+  box-shadow:0 7px 22px #10213b12;
+}
+.news-image{
+  width:100%;
+  height:190px;
+  object-fit:cover;
+  display:block;
+  background:#e5eaf2;
+}
+.no-image{
+  height:190px;
+  background:linear-gradient(135deg,#0755c9,#10213b);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  color:#fff;
+  font-size:22px;
+  font-weight:900;
+}
+.news-content{padding:16px}
+.category{
+  display:inline-block;
+  color:var(--blue);
+  background:#eaf1ff;
+  padding:5px 8px;
+  font-size:10px;
+  font-weight:bold;
+  border-radius:3px;
+  text-transform:uppercase;
+}
+.news-content h3{
+  font-size:17px;
+  line-height:1.4;
+  margin:11px 0;
+  color:var(--dark);
+}
+.news-content p{
+  font-size:13px;
+  color:var(--muted);
+  line-height:1.6;
+  margin:0 0 13px;
+}
+.news-meta{
+  font-size:11px;
+  color:var(--muted);
+  border-top:1px solid var(--border);
+  padding-top:11px;
+}
+.empty{
+  background:#fff;
+  border:1px dashed #ccd5e3;
+  padding:28px;
+  border-radius:8px;
+  color:var(--muted);
+  text-align:center;
+  font-size:14px;
+  grid-column:1/-1;
+}
+.article-page{
+  background:#fff;
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:30px;
+  max-width:900px;
+  margin:auto;
+}
+.article-page h1{
+  font-size:32px;
+  line-height:1.25;
+  color:var(--dark);
+  margin:15px 0;
+}
+.article-info{
+  color:var(--muted);
+  font-size:12px;
+  margin:15px 0 22px;
+}
+.article-cover{
+  width:100%;
+  max-height:460px;
+  object-fit:cover;
+  border-radius:7px;
+}
+.article-summary{
+  font-size:18px;
+  font-weight:bold;
+  line-height:1.6;
+  color:#46566c;
+  margin:22px 0;
+}
+.article-body{
+  font-size:17px;
+  line-height:1.9;
+  color:#26364b;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+.back-link{
+  display:inline-block;
+  color:var(--blue);
+  font-weight:bold;
+  margin-bottom:20px;
+  font-size:13px;
+}
+footer{
+  background:#10213b;
+  color:#fff;
+  margin-top:50px;
+  padding:35px 18px;
+}
+.footer-inner{
+  max-width:1200px;
+  margin:auto;
+}
+.footer-logo{
+  font-size:23px;
+  font-weight:900;
+  margin-bottom:10px;
+}
+footer p{
+  color:#c4cede;
+  font-size:13px;
+  line-height:1.7;
+}
+.footer-bottom{
+  border-top:1px solid #ffffff20;
+  margin-top:25px;
+  padding-top:17px;
+  color:#aab7c8;
+  font-size:11px;
+}
+.loading{
+  color:var(--muted);
+  padding:25px;
+  text-align:center;
+  grid-column:1/-1;
+}
+@media(max-width:800px){
+  .news-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .news-image,.no-image{height:160px}
+  .article-page{padding:20px}
+  .article-page h1{font-size:26px}
+}
+@media(max-width:520px){
+  .topbar{font-size:10px}
+  .header-inner{padding:15px}
+  .logo{font-size:23px}
+  .news-grid{grid-template-columns:1fr}
+  .news-image,.no-image{height:210px}
+  .news-content h3{font-size:18px}
+  .container{padding:0 13px}
+  .breaking{padding:0 13px}
+  .article-page{padding:17px}
+  .article-page h1{font-size:24px}
+  .article-body{font-size:16px}
 }
 </style>
 </head>
 
 <body>
-<header>
-  <div class="top">MOÇAMBIQUE | INFORMAÇÃO EM PRIMEIRO LUGAR</div>
-  <div class="brand">
-    <div>
-      <div class="logo">MOZ <span>NOTÍCIAS</span></div>
-      <div class="slogan">A actualidade de Moçambique e do mundo</div>
-    </div>
-  </div>
-  <nav>
-    <a href="/">INÍCIO</a>
-    <a href="/#nacional">NACIONAL</a>
-    <a href="/#politica">POLÍTICA</a>
-    <a href="/#economia">ECONOMIA</a>
-    <a href="/#desporto">DESPORTO</a>
-    <a href="/#vagas">EMPREGO</a>
-    <a href="/#contacto">CONTACTO</a>
-  </nav>
-</header>
 
-<div class="breaking">
-  <strong>ÚLTIMA HORA</strong>
-  <span id="breakingText">Acompanhe as últimas notícias de Moçambique.</span>
+<div class="topbar">
+  <span>MOÇAMBIQUE | Informação actualizada</span>
+  <span id="today"></span>
 </div>
 
-<main id="mainContent">
-  <section class="welcome">
-    <h1>MOZ NOTÍCIAS</h1>
-    <p>O seu portal de informação sobre Moçambique e o mundo. Notícias, política, economia, desporto e oportunidades de emprego, num só lugar.</p>
-  </section>
-
-  <section class="section" id="nacional">
-    <h2>ÚLTIMAS NOTÍCIAS</h2>
-    <div id="latestNews" class="news-grid">
-      <div class="loading">A carregar notícias...</div>
+<header>
+  <div class="header-inner">
+    <div>
+      <a href="/" class="logo">MOZ <span>NOTÍCIAS</span></a>
+      <div class="tagline">A informação que importa.</div>
     </div>
-  </section>
+  </div>
+</header>
 
-  <section class="section" id="desporto">
-    <h2>DESPORTO</h2>
-    <div id="sportsNews" class="news-grid">
-      <div class="loading">A carregar notícias...</div>
-    </div>
-  </section>
+<nav>
+  <div class="nav-inner">
+    <a href="/">INÍCIO</a>
+    <a href="/?categoria=nacional">NACIONAL</a>
+    <a href="/?categoria=politica">POLÍTICA</a>
+    <a href="/?categoria=economia">ECONOMIA</a>
+    <a href="/?categoria=desporto">DESPORTO</a>
+    <a href="/?categoria=emprego">EMPREGO</a>
+    <a href="/?categoria=sociedade">SOCIEDADE</a>
+    <a href="/?categoria=mundo">MUNDO</a>
+  </div>
+</nav>
 
-  <section class="section" id="vagas">
-    <h2>EMPREGO E OPORTUNIDADES</h2>
-    <div id="jobsNews" class="news-grid">
-      <div class="loading">A carregar notícias...</div>
-    </div>
-  </section>
+<div class="breaking">
+  <div class="breaking-inner">
+    <span class="breaking-label">ÚLTIMA HORA</span>
+    <div id="breakingText">Acompanhe as últimas actualizações no MOZ NOTÍCIAS.</div>
+  </div>
+</div>
+
+<main class="container">
+
+  <div id="articleView" hidden></div>
+
+  <div id="homeView">
+    <section id="latestSection">
+      <div class="section-title">
+        <h2>Últimas Notícias</h2>
+        <a href="/">VER TODAS</a>
+      </div>
+      <div class="news-grid" id="latestNews">
+        <div class="loading">A carregar notícias...</div>
+      </div>
+    </section>
+
+    <section id="sportsSection">
+      <div class="section-title">
+        <h2>Desporto</h2>
+        <a href="/?categoria=desporto">VER MAIS</a>
+      </div>
+      <div class="news-grid" id="sportsNews">
+        <div class="loading">A carregar...</div>
+      </div>
+    </section>
+
+    <section id="jobsSection">
+      <div class="section-title">
+        <h2>Emprego e Oportunidades</h2>
+        <a href="/?categoria=emprego">VER MAIS</a>
+      </div>
+      <div class="news-grid" id="jobsNews">
+        <div class="loading">A carregar...</div>
+      </div>
+    </section>
+  </div>
+
 </main>
 
-<footer id="contacto">
-  <strong>MOZ NOTÍCIAS</strong><br>
-  Informação em primeiro lugar.<br>
-  © 2026 MOZ NOTÍCIAS. Todos os direitos reservados.
+<footer>
+  <div class="footer-inner">
+    <div class="footer-logo">MOZ NOTÍCIAS</div>
+    <p>O seu portal de informação. Notícias de Moçambique e do mundo, com actualizações sobre política, economia, sociedade, desporto e oportunidades.</p>
+    <div class="footer-bottom">
+      © <span id="year"></span> MOZ NOTÍCIAS. Todos os direitos reservados.
+    </div>
+  </div>
 </footer>
 
 <script>
-const API = "/api";
+const $ = id => document.getElementById(id);
 
-function escapeHTML(value) {
-  return String(value || "").replace(/[&<>"']/g, char => ({
+$("today").textContent = new Intl.DateTimeFormat("pt-MZ", {
+  dateStyle:"full"
+}).format(new Date());
+
+$("year").textContent = new Date().getFullYear();
+
+function escapeHTML(value){
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
     "&":"&amp;",
     "<":"&lt;",
     ">":"&gt;",
     '"':"&quot;",
-    "'":"&#039;"
+    "'":"&#39;"
   })[char]);
 }
 
-function formatDate(value) {
-  if (!value) return "";
+function formatDate(value){
+  if(!value) return "";
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
+  if(Number.isNaN(date.getTime())) return "";
   return date.toLocaleDateString("pt-MZ", {
     day:"2-digit",
     month:"long",
@@ -147,161 +422,179 @@ function formatDate(value) {
   });
 }
 
-function articleUrl(slug) {
-  return "/?artigo=" + encodeURIComponent(slug);
+function categoryName(article){
+  return article.category || "Notícias";
 }
 
-function createCard(article) {
-  const title = escapeHTML(article.title);
-  const summary = escapeHTML(article.summary || "");
-  const category = escapeHTML(article.category || "Notícias");
-  const date = formatDate(article.published_at);
-  const url = articleUrl(article.slug);
-
+function card(article){
   const image = article.image_url
-    ? `<img src="${escapeHTML(article.image_url)}" alt="${title}" loading="lazy">`
-    : "";
+    ? `<img class="news-image" src="${escapeHTML(article.image_url)}" alt="${escapeHTML(article.title)}" loading="lazy">`
+    : `<div class="no-image">MOZ NOTÍCIAS</div>`;
 
   return `
     <article class="news-card">
-      <a href="${url}" aria-label="${title}">${image}</a>
-      <div class="news-body">
-        <div class="category">${category}</div>
-        <h3><a href="${url}">${title}</a></h3>
-        <p>${summary}</p>
-        <div class="news-date">${escapeHTML(date)}</div>
-        <a class="read-more" href="${url}">Ler notícia completa →</a>
-      </div>
+      <a href="/?artigo=${encodeURIComponent(article.slug)}">
+        ${image}
+        <div class="news-content">
+          <span class="category">${escapeHTML(categoryName(article))}</span>
+          <h3>${escapeHTML(article.title)}</h3>
+          <p>${escapeHTML(article.summary || "")}</p>
+          <div class="news-meta">
+            ${escapeHTML(formatDate(article.published_at))}
+          </div>
+        </div>
+      </a>
     </article>
   `;
 }
 
-function renderSection(elementId, articles) {
-  const element = document.getElementById(elementId);
-
-  if (!articles.length) {
-    element.innerHTML = '<div class="empty">Ainda não existem publicações nesta secção.</div>';
+function showCards(element, articles, message){
+  if(!articles.length){
+    element.innerHTML = `<div class="empty">${escapeHTML(message)}</div>`;
     return;
   }
-
-  element.innerHTML = articles.map(createCard).join("");
+  element.innerHTML = articles.map(card).join("");
 }
 
-async function loadHome() {
-  try {
-    const response = await fetch(API + "/articles", {
+async function loadHome(){
+  try{
+    const response = await fetch("/api/articles", {
       cache:"no-store"
     });
 
-    if (!response.ok) throw new Error("Falha ao carregar notícias.");
+    if(!response.ok) throw new Error("Falha ao carregar notícias");
 
     const articles = await response.json();
 
-    if (!Array.isArray(articles)) {
-      throw new Error("Resposta inválida do servidor.");
+    if(!Array.isArray(articles)){
+      throw new Error("Resposta inválida do servidor");
     }
 
-    renderSection("latestNews", articles.slice(0, 12));
+    const category = new URLSearchParams(location.search).get("categoria");
 
-    const sports = articles.filter(a =>
-      String(a.category || "").toLowerCase() === "desporto"
+    if(category){
+      const filtered = articles.filter(article =>
+        String(article.category || "").toLowerCase()
+          .normalize("NFD").replace(/[\u0300-\u036f]/g,"") === category
+      );
+
+      $("homeView").innerHTML = `
+        <div class="section-title">
+          <h2>${escapeHTML(category.toUpperCase())}</h2>
+          <a href="/">VOLTAR AO INÍCIO</a>
+        </div>
+        <div class="news-grid" id="categoryNews"></div>
+      `;
+
+      showCards(
+        $("categoryNews"),
+        filtered,
+        "Ainda não existem publicações nesta categoria."
+      );
+      return;
+    }
+
+    showCards(
+      $("latestNews"),
+      articles.slice(0,12),
+      "Ainda não existem notícias publicadas."
     );
 
-    const jobs = articles.filter(a =>
-      ["emprego", "vagas"].includes(
-        String(a.category || "").toLowerCase()
+    const sports = articles.filter(article =>
+      String(article.category || "").toLowerCase() === "desporto"
+    );
+
+    const jobs = articles.filter(article =>
+      ["emprego","vagas"].includes(
+        String(article.category || "").toLowerCase()
       )
     );
 
-    renderSection("sportsNews", sports.slice(0, 6));
-    renderSection("jobsNews", jobs.slice(0, 6));
+    showCards($("sportsNews"), sports.slice(0,6),
+      "Ainda não existem notícias de desporto.");
 
-    if (articles.length) {
-      document.getElementById("breakingText").textContent =
-        articles[0].title;
+    showCards($("jobsNews"), jobs.slice(0,6),
+      "Ainda não existem oportunidades publicadas.");
+
+    if(articles.length){
+      $("breakingText").textContent = articles[0].title;
     }
 
-  } catch (error) {
-    document.getElementById("latestNews").innerHTML =
-      '<div class="empty">Não foi possível carregar as notícias. Tente novamente mais tarde.</div>';
-
-    document.getElementById("sportsNews").innerHTML = "";
-    document.getElementById("jobsNews").innerHTML = "";
+  }catch(error){
     console.error(error);
+    $("latestNews").innerHTML =
+      '<div class="empty">Não foi possível carregar as notícias. Tente novamente.</div>';
+    $("sportsNews").innerHTML = "";
+    $("jobsNews").innerHTML = "";
   }
 }
 
-async function loadArticle(slug) {
-  const main = document.getElementById("mainContent");
+async function loadArticle(slug){
+  $("homeView").hidden = true;
+  $("articleView").hidden = false;
+  $("articleView").innerHTML =
+    '<div class="loading">A carregar notícia...</div>';
 
-  main.innerHTML = '<div class="loading">A carregar notícia...</div>';
-
-  try {
+  try{
     const response = await fetch(
-      API + "/article/" + encodeURIComponent(slug),
+      "/api/article/" + encodeURIComponent(slug),
       {cache:"no-store"}
     );
 
-    if (response.status === 404) {
-      throw new Error("Esta notícia não existe ou já não está publicada.");
-    }
-
-    if (!response.ok) {
-      throw new Error("Não foi possível carregar a notícia.");
-    }
+    if(!response.ok) throw new Error("Notícia não encontrada");
 
     const article = await response.json();
 
-    const title = escapeHTML(article.title);
-    const summary = escapeHTML(article.summary || "");
-    const category = escapeHTML(article.category || "Notícias");
-    const author = escapeHTML(article.author || "Redacção MOZ NOTÍCIAS");
-    const date = formatDate(article.published_at);
+    document.title =
+      (article.meta_title || article.title) + " | MOZ NOTÍCIAS";
 
-    document.title = title + " | MOZ NOTÍCIAS";
+    const description =
+      article.meta_description || article.summary || article.title;
 
-    document.querySelector('meta[name="description"]')
-      .setAttribute("content", article.meta_description || article.summary || article.title);
+    let meta = document.querySelector('meta[name="description"]');
+    if(meta) meta.content = description;
 
-    const image = article.image_url
-      ? `<img class="article-cover" src="${escapeHTML(article.image_url)}" alt="${title}">`
-      : "";
-
-    main.innerHTML = `
-      <a class="back-link" href="/">← Voltar à página inicial</a>
+    $("articleView").innerHTML = `
       <article class="article-page">
-        <div class="category">${category}</div>
-        <h1>${title}</h1>
-        <div class="article-meta">
-          Por ${author} · ${escapeHTML(date)}
+        <a href="/" class="back-link">← VOLTAR ÀS NOTÍCIAS</a>
+        <span class="category">${escapeHTML(categoryName(article))}</span>
+        <h1>${escapeHTML(article.title)}</h1>
+        <div class="article-info">
+          Por ${escapeHTML(article.author || "Redacção MOZ NOTÍCIAS")}
+          · ${escapeHTML(formatDate(article.published_at))}
         </div>
-        ${image}
-        ${summary ? `<div class="article-summary">${summary}</div>` : ""}
-        <div class="article-content">${escapeHTML(article.content)}</div>
+        ${article.image_url
+          ? `<img class="article-cover" src="${escapeHTML(article.image_url)}" alt="${escapeHTML(article.title)}">`
+          : ""}
+        ${article.summary
+          ? `<div class="article-summary">${escapeHTML(article.summary)}</div>`
+          : ""}
+        <div class="article-body">${escapeHTML(article.content)}</div>
       </article>
     `;
 
-    window.scrollTo(0, 0);
-
-  } catch (error) {
-    main.innerHTML = `
-      <div class="empty">
-        <h2>Notícia indisponível</h2>
-        <p>${escapeHTML(error.message)}</p>
-        <p><a class="read-more" href="/">Voltar ao início</a></p>
+  }catch(error){
+    console.error(error);
+    $("articleView").innerHTML = `
+      <div class="article-page">
+        <h2>Notícia não encontrada</h2>
+        <p>Esta notícia pode ter sido removida ou não está disponível.</p>
+        <a href="/" class="back-link">← Voltar ao início</a>
       </div>
     `;
   }
 }
 
-const articleSlug = new URLSearchParams(location.search).get("artigo");
+const params = new URLSearchParams(location.search);
+const articleSlug = params.get("artigo");
 
-if (articleSlug) {
+if(articleSlug){
   loadArticle(articleSlug);
-} else {
+}else{
   loadHome();
 }
 </script>
+
 </body>
 </html>
 
