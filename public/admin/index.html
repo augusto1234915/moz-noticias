@@ -256,7 +256,9 @@ h1{font-size:25px;margin:0 0 7px}
         required
       >
 
-      <button class="login-button" id="loginButton" type="submit">
+      <div id="loginTurnstile" style="margin-top:18px;min-height:65px"></div>
+
+      <button class="login-button" id="loginButton" type="submit" disabled>
         Entrar no painel
       </button>
     </form>
@@ -365,6 +367,44 @@ h1{font-size:25px;margin:0 0 7px}
 </div>
 
 <script>
+let turnstileWidgetId = null;
+let turnstileToken = "";
+
+window.onTurnstileLoad = function(){
+  if (!window.turnstile) {
+    document.getElementById("loginMessage").textContent = "Não foi possível carregar a verificação de segurança.";
+    return;
+  }
+
+  turnstileWidgetId = window.turnstile.render("#loginTurnstile", {
+    sitekey: "0x4AAAAAAGzTwaZcZbor3dBs",
+    action: "login",
+    callback: function(token){
+      turnstileToken = token;
+      document.getElementById("loginButton").disabled = false;
+      document.getElementById("loginMessage").textContent = "";
+    },
+    "expired-callback": function(){
+      turnstileToken = "";
+      document.getElementById("loginButton").disabled = true;
+      document.getElementById("loginMessage").textContent = "A verificação expirou. Confirma novamente.";
+    },
+    "error-callback": function(){
+      turnstileToken = "";
+      document.getElementById("loginButton").disabled = true;
+      document.getElementById("loginMessage").textContent = "Erro na verificação de segurança. Actualiza a página.";
+    }
+  });
+};
+
+function resetTurnstile(){
+  turnstileToken = "";
+  if (window.turnstile && turnstileWidgetId !== null) {
+    window.turnstile.reset(turnstileWidgetId);
+  }
+  document.getElementById("loginButton").disabled = true;
+}
+
 const loginScreen = document.getElementById("loginScreen");
 const adminPanel = document.getElementById("adminPanel");
 const loginForm = document.getElementById("loginForm");
@@ -431,7 +471,7 @@ loginForm.addEventListener("submit", async function(event){
       method:"POST",
       headers:{"Content-Type":"application/json"},
       credentials:"same-origin",
-      body:JSON.stringify({username,password})
+      body:JSON.stringify({username,password,turnstileToken})
     });
 
     const data = await response.json();
@@ -446,8 +486,8 @@ loginForm.addEventListener("submit", async function(event){
   }catch(error){
     loginMessage.textContent = error.message;
   }finally{
-    loginButton.disabled = false;
     loginButton.textContent = "Entrar no painel";
+    resetTurnstile();
   }
 });
 
@@ -556,6 +596,7 @@ async function carregarPainel(){
 
 verificarSessao();
 </script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoad&render=explicit" async defer></script>
 
 </body>
 </html>
