@@ -215,6 +215,8 @@ h1{font-size:25px;margin:0 0 7px}
   .content{padding:20px 14px}
   .topbar{padding:12px 15px;flex-wrap:wrap}
   .cards{grid-template-columns:1fr}
+  .heading-actions{width:100%}
+  .heading-actions .btn{flex:1;text-align:center}
   .admin-area{gap:8px}
   .admin{font-size:11px}
   .logout{font-size:11px;padding:8px}
@@ -274,16 +276,8 @@ h1{font-size:25px;margin:0 0 7px}
       <div class="menu-title">PRINCIPAL</div>
       <nav class="menu">
         <a class="active" href="/admin/"><span>▦</span> Painel</a>
-        <a href="#noticias"><span>▤</span> Notícias</a>
-        <a href="#nova-noticia"><span>＋</span> Nova notícia</a>
-      </nav>
-
-      <div class="menu-title">GESTÃO</div>
-      <nav class="menu">
-        <a href="#categorias"><span>▣</span> Categorias</a>
-        <a href="#imagens"><span>▧</span> Imagens</a>
-        <a href="#seo"><span>⌕</span> SEO</a>
-        <a href="#definicoes"><span>⚙</span> Definições</a>
+        <a href="/admin/articles.html"><span>▤</span> Notícias</a>
+        <a href="/admin/article.html"><span>＋</span> Nova notícia</a>
       </nav>
 
       <div class="menu-title">PORTAL</div>
@@ -297,7 +291,7 @@ h1{font-size:25px;margin:0 0 7px}
         <strong>Administração</strong>
 
         <div class="admin-area">
-          <div class="admin">MOZ NOTÍCIAS · Administrador</div>
+          <div class="admin" id="adminIdentity">MOZ NOTÍCIAS · Administrador</div>
           <button class="logout" id="logoutButton" type="button">
             Terminar sessão
           </button>
@@ -311,11 +305,10 @@ h1{font-size:25px;margin:0 0 7px}
             <div class="subtitle">Gestão do portal MOZ NOTÍCIAS</div>
           </div>
 
-         <button class="btn" onclick="window.location.href='/admin/article.html'">
-  + Nova notícia
-</button>
-            + Nova notícia
-          </button>
+          <div class="heading-actions">
+            <a class="btn" href="/admin/articles.html">Ver todas as notícias</a>
+            <a class="btn" href="/admin/article.html">+ Nova notícia</a>
+          </div>
         </div>
 
         <div class="cards">
@@ -325,20 +318,38 @@ h1{font-size:25px;margin:0 0 7px}
           </div>
 
           <div class="card">
-            <div class="card-label">Estado da base de dados</div>
-            <div class="card-value" id="database" style="font-size:19px">
-              A verificar...
-            </div>
+            <div class="card-label">Publicados</div>
+            <div class="card-value" id="publishedCount">—</div>
           </div>
 
           <div class="card">
-            <div class="card-label">Portal</div>
-            <div class="card-value" style="font-size:19px">Online</div>
+            <div class="card-label">Rascunhos</div>
+            <div class="card-value" id="draftCount">—</div>
+          </div>
+
+          <div class="card">
+            <div class="card-label">Base de dados</div>
+            <div class="card-value" id="database" style="font-size:19px">
+              A verificar...
+            </div>
           </div>
         </div>
 
         <div class="panel" id="noticias">
           <div class="panel-head">Últimas notícias</div>
+          <div class="table-wrap">
+            <table class="articles-table">
+              <thead>
+                <tr>
+                  <th>Título</th>
+                  <th>Estado</th>
+                  <th>Data</th>
+                  <th>Acção</th>
+                </tr>
+              </thead>
+              <tbody id="recentArticles"></tbody>
+            </table>
+          </div>
           <div class="empty" id="message">A carregar informações...</div>
         </div>
 
@@ -443,34 +454,91 @@ document.getElementById("logoutButton").addEventListener("click", async function
   mostrarLogin("Sessão terminada. Inicia sessão novamente.");
 });
 
+function escapeHTML(value){
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  })[char]);
+}
+
+function formatarData(value){
+  if(!value) return "—";
+  const normalized = String(value).includes("T")
+    ? String(value)
+    : String(value).replace(" ", "T") + "Z";
+  const date = new Date(normalized);
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : date.toLocaleDateString("pt-MZ");
+}
+
 async function carregarPainel(){
   const total = document.getElementById("total");
+  const publishedCount = document.getElementById("publishedCount");
+  const draftCount = document.getElementById("draftCount");
   const database = document.getElementById("database");
   const message = document.getElementById("message");
+  const recentArticles = document.getElementById("recentArticles");
 
   try{
-    const response = await fetch("/api/status", {
-      cache:"no-store",
-      credentials:"same-origin"
-    });
+    const [statusResponse, articlesResponse] = await Promise.all([
+      fetch("/api/status", {
+        cache:"no-store",
+        credentials:"same-origin"
+      }),
+      fetch("/api/admin/articles", {
+        cache:"no-store",
+        credentials:"same-origin"
+      })
+    ]);
 
-    if(!response.ok) throw new Error("Falha na ligação");
-
-    const data = await response.json();
-
-    if(!data.success){
-      throw new Error(data.error || "Erro na base de dados");
+    if(articlesResponse.status === 401 || articlesResponse.status === 403){
+      mostrarLogin("A sessão expirou. Inicia sessão novamente.");
+      return;
     }
 
-    total.textContent = data.total_artigos;
+    if(!statusResponse.ok || !articlesResponse.ok){
+      throw new Error("Não foi possível consultar o servidor.");
+    }
+
+    const statusData = await statusResponse.json();
+    const articles = await articlesResponse.json();
+
+    if(!statusData.success || !Array.isArray(articles)){
+      throw new Error(statusData.error || "Resposta inválida do servidor.");
+    }
+
+    const published = articles.filter(item => item.status === "published").length;
+    const drafts = articles.filter(item => item.status !== "published").length;
+
+    total.textContent = String(articles.length);
+    publishedCount.textContent = String(published);
+    draftCount.textContent = String(drafts);
     database.textContent = "Ligada";
-    message.textContent =
-      "Base de dados ligada correctamente. A gestão de notícias será activada na próxima etapa.";
+
+    const recent = articles.slice(0, 6);
+    recentArticles.innerHTML = recent.map(item => {
+      const publishedItem = item.status === "published";
+      const id = Number(item.id);
+      return `
+        <tr>
+          <td class="article-title">${escapeHTML(item.title)}</td>
+          <td><span class="article-status ${publishedItem ? "published" : ""}">
+            ${publishedItem ? "Publicado" : "Rascunho"}
+          </span></td>
+          <td>${escapeHTML(formatarData(item.created_at || item.published_at))}</td>
+          <td><a href="/admin/article.html?id=${encodeURIComponent(id)}">Editar</a></td>
+        </tr>
+      `;
+    }).join("");
+
+    message.textContent = articles.length
+      ? "A mostrar as seis publicações mais recentes."
+      : "Ainda não existem notícias. Clica em «Nova notícia» para começar.";
 
   }catch(error){
     database.textContent = "Indisponível";
-    message.textContent =
-      "Não foi possível carregar os dados. Verifica a ligação ao servidor.";
+    message.textContent = error.message || "Não foi possível carregar os dados.";
+    recentArticles.innerHTML = "";
   }
 }
 
