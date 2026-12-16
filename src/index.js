@@ -231,6 +231,55 @@ async function validateCategory(env, categoryId) {
   return Boolean(category);
 }
 
+
+async function verifyTurnstile(token, request, env) {
+  if (!env.TURNSTILE_SECRET) {
+    return { ok: false, status: 503, error: "Protecção anti-robô não configurada." };
+  }
+
+  if (!token || typeof token !== "string" || token.length > 2048) {
+    return { ok: false, status: 400, error: "Confirma a verificação de segurança." };
+  }
+
+  const form = new URLSearchParams();
+  form.set("secret", env.TURNSTILE_SECRET);
+  form.set("response", token);
+
+  const remoteIp = request.headers.get("CF-Connecting-IP");
+  if (remoteIp) form.set("remoteip", remoteIp);
+
+  let result;
+  try {
+    const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: form.toString()
+    });
+    result = await response.json();
+  } catch (error) {
+    console.error("Falha na validação Turnstile:", error);
+    return { ok: false, status: 503, error: "Não foi possível validar a segurança. Tenta novamente." };
+  }
+
+  const allowedHostnames = String(env.TURNSTILE_HOSTNAMES || "")
+    .split(",")
+    .map((hostname) => hostname.trim().toLowerCase())
+    .filter(Boolean);
+
+  const hostname = String(result?.hostname || "").toLowerCase();
+
+  if (
+    result?.success !== true ||
+    result?.action !== "login" ||
+    !hostname ||
+    !allowedHostnames.includes(hostname)
+  ) {
+    return { ok: false, status: 403, error: "Verificação de segurança inválida. Tenta novamente." };
+  }
+
+  return { ok: true };
+}
+
 async function adminRouter(request, env, url) {
   const path = url.pathname;
   const method = request.method;
@@ -315,6 +364,11 @@ async function adminRouter(request, env, url) {
 
     if (!data) {
       return json({ success: false, error: "Pedido inválido." }, 400);
+    }
+
+    const turnstileCheck = await verifyTurnstile(data.turnstileToken, request, env);
+    if (!turnstileCheck.ok) {
+      return json({ success: false, error: turnstileCheck.error }, turnstileCheck.status);
     }
 
     const username = String(data.username || "").trim();
