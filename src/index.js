@@ -269,6 +269,13 @@ async function ensureEditorialTables(env) {
     related_url TEXT,
     FOREIGN KEY(article_id) REFERENCES articles(id) ON DELETE CASCADE
   )`).run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS article_daily_stats (
+    article_id INTEGER NOT NULL,
+    view_date TEXT NOT NULL,
+    views INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (article_id, view_date),
+    FOREIGN KEY(article_id) REFERENCES articles(id) ON DELETE CASCADE
+  )`).run();
 }
 
 function normalizeRelatedArticleUrl(value) {
@@ -717,6 +724,43 @@ async function adminRouter(request, env, url) {
   }
 
   await ensureEditorialTables(env);
+
+  // Estatísticas de audiência para o painel administrativo.
+  if (path === "/api/admin/stats" && method === "GET") {
+    const requested = url.searchParams.get("period") || "30";
+    const period = ["7", "30", "90", "all"].includes(requested) ? requested : "30";
+    const modifier = period === "all" ? null : `-${period} days`;
+    const lifetime = await env.DB.prepare("SELECT COALESCE(SUM(views), 0) AS total FROM article_stats").first();
+    const totalSql = modifier
+      ? "SELECT COALESCE(SUM(views), 0) AS total FROM article_daily_stats WHERE view_date >= date('now', ?)"
+      : "SELECT COALESCE(SUM(views), 0) AS total FROM article_daily_stats";
+    const periodTotal = modifier ? await env.DB.prepare(totalSql).bind(modifier).first() : await env.DB.prepare(totalSql).first();
+    const dailySql = modifier
+      ? "SELECT view_date AS day, SUM(views) AS views FROM article_daily_stats WHERE view_date >= date('now', ?) GROUP BY view_date ORDER BY view_date"
+      : "SELECT view_date AS day, SUM(views) AS views FROM article_daily_stats GROUP BY view_date ORDER BY view_date";
+    const daily = modifier ? await env.DB.prepare(dailySql).bind(modifier).all() : await env.DB.prepare(dailySql).all();
+    const topSql = modifier
+      ? `SELECT a.id, a.title, a.slug, c.slug AS category_slug, SUM(d.views) AS views, COALESCE(s.views, 0) AS lifetime_views
+         FROM article_daily_stats d JOIN articles a ON a.id = d.article_id
+         LEFT JOIN categories c ON c.id = a.category_id
+         LEFT JOIN article_stats s ON s.article_id = a.id
+         WHERE d.view_date >= date('now', ?) GROUP BY a.id, a.title, a.slug, c.slug, s.views
+         ORDER BY views DESC LIMIT 10`
+      : `SELECT a.id, a.title, a.slug, c.slug AS category_slug, SUM(d.views) AS views, COALESCE(s.views, 0) AS lifetime_views
+         FROM article_daily_stats d JOIN articles a ON a.id = d.article_id
+         LEFT JOIN categories c ON c.id = a.category_id
+         LEFT JOIN article_stats s ON s.article_id = a.id
+         GROUP BY a.id, a.title, a.slug, c.slug, s.views ORDER BY views DESC LIMIT 10`;
+    const top = modifier ? await env.DB.prepare(topSql).bind(modifier).all() : await env.DB.prepare(topSql).all();
+    return json({
+      success: true, period,
+      periodViews: periodTotal?.total || 0,
+      lifetimeViews: lifetime?.total || 0,
+      days: daily.results || [],
+      topArticles: top.results || [],
+      historicalNote: "O gráfico diário conta visualizações desde a activação desta funcionalidade. O total geral preserva também as visualizações históricas anteriores."
+    });
+  }
 
   // Upload de imagens editoriais para o R2 (ficheiros originais, sem compressão).
   if (path === "/api/admin/upload-image" && method === "POST") {
@@ -1206,6 +1250,9 @@ export default {
         if (request.method === "GET" && isLikelyHumanRequest(request)) {
           await env.DB.prepare(`INSERT INTO article_stats (article_id, views) VALUES (?, 1)
             ON CONFLICT(article_id) DO UPDATE SET views = views + 1, updated_at = CURRENT_TIMESTAMP`).bind(article.id).run();
+          await env.DB.prepare(`INSERT INTO article_daily_stats (article_id, view_date, views)
+            VALUES (?, date('now'), 1)
+            ON CONFLICT(article_id, view_date) DO UPDATE SET views = views + 1`).bind(article.id).run();
         }
         return await renderArticlePage(request, env, article);
       }
