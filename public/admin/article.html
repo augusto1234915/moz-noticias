@@ -225,6 +225,11 @@ button:disabled {
       </div>
 
       <div class="field">
+        <label for="author">Autor / Redacção</label>
+        <input type="text" id="author" maxlength="120" value="Redacção MOZ NOTÍCIAS" placeholder="Nome do autor ou redacção">
+      </div>
+
+      <div class="field">
         <label for="content">Conteúdo da notícia *</label>
         <textarea
           id="content"
@@ -397,6 +402,9 @@ async function loadArticle() {
   document.getElementById("content").value =
     originalArticle.content || "";
 
+  document.getElementById("author").value =
+    originalArticle.author || "Redacção MOZ NOTÍCIAS";
+
   document.getElementById("image_url").value =
     originalArticle.image_url || "";
 
@@ -507,6 +515,7 @@ form.addEventListener("submit", async event => {
     slug: document.getElementById("slug").value.trim() || slugify(document.getElementById("title").value),
     summary: document.getElementById("summary").value.trim(),
     content: document.getElementById("content").value.trim(),
+    author: document.getElementById("author").value.trim() || "Redacção MOZ NOTÍCIAS",
     image_url: document.getElementById("image_url").value.trim(),
     category_id: document.getElementById("category_id").value || null,
     status: document.getElementById("status").value,
