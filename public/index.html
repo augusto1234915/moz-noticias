@@ -246,6 +246,14 @@ nav{
   white-space:pre-wrap;
   overflow-wrap:anywhere;
 }
+.author-profile{display:flex;gap:16px;align-items:flex-start;margin:34px 0 10px;padding:22px;border:1px solid var(--border);border-left:4px solid var(--blue);border-radius:12px;background:#f8faff}
+.author-avatar{width:54px;height:54px;flex:0 0 54px;border-radius:50%;display:grid;place-items:center;background:#e6efff;color:var(--blue);font-size:22px;font-weight:900}
+.author-profile h2{font-size:16px;color:var(--dark);margin:0 0 5px}
+.author-profile strong{font-size:13px;color:var(--blue)}
+.author-profile p{font-size:13px;line-height:1.65;color:#536278;margin:8px 0}
+.author-profile a{color:var(--blue);font-weight:bold}
+@media(max-width:520px){.author-profile{padding:16px;gap:12px}.author-avatar{width:46px;height:46px;flex-basis:46px}}
+
 .back-link{
   display:inline-block;
   color:var(--blue);
@@ -696,6 +704,14 @@ async function loadArticle(slug){
           ? `<div class="article-summary">${escapeHTML(article.summary)}</div>`
           : ""}
      <div class="article-body">${escapeHTML(article.content)}</div>
+        <section class="author-profile" aria-label="Perfil jornalístico do autor">
+          <div class="author-avatar" aria-hidden="true">M</div>
+          <div>
+            <h2>Perfil jornalístico</h2>
+            <strong>${escapeHTML(article.author || "Redacção MOZ NOTÍCIAS")}</strong>
+            <p>Autor desta publicação no MOZ NOTÍCIAS, portal de informação dedicado à actualidade de Moçambique e do mundo. Para pedidos de esclarecimento, correcções ou contacto editorial, consulte a nossa página de <a href="/contactos/">contactos</a> e a <a href="/politica-editorial/">política editorial</a>.</p>
+          </div>
+        </section>
 
 <section style="margin-top:40px">
   <div class="section-title">
