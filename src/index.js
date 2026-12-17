@@ -261,7 +261,6 @@ async function siteTemplate(request, env) {
 function injectSeo(html, { title, description, canonical, image, type = "website", jsonLd = null }) {
   const tags = [
     `<link rel="canonical" href="${escapeHTML(canonical)}">`,
-    `<meta name="description" content="${escapeHTML(description)}">`,
     `<meta property="og:type" content="${escapeHTML(type)}">`,
     `<meta property="og:site_name" content="MOZ NOTÍCIAS">`,
     `<meta property="og:title" content="${escapeHTML(title)}">`,
@@ -274,6 +273,8 @@ function injectSeo(html, { title, description, canonical, image, type = "website
     image ? `<meta name="twitter:image" content="${escapeHTML(image)}">` : "",
     jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, "\\u003c")}</script>` : ""
   ].filter(Boolean).join("\n");
+  const descriptionTag = `<meta name="description" content="${escapeHTML(description)}">`;
+  html = html.replace(/<meta name="description"[^>]*>/i, descriptionTag);
   return html.replace("</head>", `${tags}\n</head>`)
     .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHTML(title)}</title>`);
 }
@@ -318,7 +319,17 @@ async function renderArticlePage(request, env, article) {
     dateModified: article.updated_at || date,
     author: { "@type": "Organization", name: article.author || "Redacção MOZ NOTÍCIAS" },
     publisher: { "@type": "Organization", name: "MOZ NOTÍCIAS" },
-    mainEntityOfPage: { "@type": "WebPage", "@id": canonical }
+    mainEntityOfPage: { "@type": "WebPage", "@id": canonical },
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Início", item: origin + "/" },
+          { "@type": "ListItem", position: 2, name: article.category || "Notícias", item: origin + "/" + makeSlug(article.category_slug || "noticias") + "/" },
+          { "@type": "ListItem", position: 3, name: article.title, item: canonical }
+        ]
+      }
+    ]
   };
   const response = await siteTemplate(request, env);
   let html = await response.text();
@@ -731,7 +742,7 @@ async function adminRouter(request, env, url) {
     }
 
     const existing = await env.DB.prepare(
-      "SELECT id, slug, published_at FROM articles WHERE id = ?"
+      "SELECT id, slug, published_at, status FROM articles WHERE id = ?"
     ).bind(id).first();
 
     if (!existing) {
@@ -748,12 +759,22 @@ async function adminRouter(request, env, url) {
       }, 400);
     }
 
-    // Preservar sempre o endereço original da notícia.
-    const slug = existing.slug;
+    // O slug pode ser alterado enquanto a notícia nunca foi publicada.
+    // Depois da primeira publicação, o endereço fica permanente.
+    const wasPublished = Boolean(existing.published_at) || existing.status === "published";
+    let slug = existing.slug;
+    if (!wasPublished) {
+      slug = makeSlug(data.slug || title);
+      if (!slug) return json({ success: false, error: "Slug inválido." }, 400);
+      const duplicate = await env.DB.prepare(
+        "SELECT id FROM articles WHERE slug = ? AND id != ? LIMIT 1"
+      ).bind(slug, id).first();
+      if (duplicate) return json({ success: false, error: "Este slug já está em utilização. Escolhe outro." }, 409);
+    }
 
     const publishedAt = status === "published"
       ? (existing.published_at || new Date().toISOString())
-      : null;
+      : existing.published_at;
 
     await env.DB.prepare(`
       UPDATE articles SET
@@ -1039,7 +1060,23 @@ export default {
         }, 404);
       }
 
-      return env.ASSETS.fetch(request);
+      if (url.pathname === "/" && request.method === "GET") {
+        const response = await env.ASSETS.fetch(request);
+        let html = await response.text();
+        html = injectSeo(html, {
+          title: "MOZ NOTÍCIAS | Informação de Moçambique e do Mundo",
+          description: "Acompanhe as últimas notícias de Moçambique e do mundo: política, economia, sociedade, desporto, emprego, educação, saúde e tecnologia.",
+          canonical: url.origin + "/",
+          jsonLd: { "@context": "https://schema.org", "@type": "NewsMediaOrganization", name: "MOZ NOTÍCIAS", url: url.origin + "/", inLanguage: "pt-MZ" }
+        });
+        return htmlResponse(html, response.status);
+      }
+
+      const assetResponse = await env.ASSETS.fetch(request);
+      if (!assetResponse.ok && request.method === "GET") {
+        return htmlResponse("<!doctype html><html lang='pt-MZ'><head><meta charset='utf-8'><meta name='robots' content='noindex,follow'><title>Página não encontrada | MOZ NOTÍCIAS</title></head><body><main><h1>Página não encontrada</h1><p>O endereço que procuras não está disponível.</p><a href='/'>Voltar ao início</a></main></body></html>", 404);
+      }
+      return assetResponse;
 
     } catch (error) {
       console.error("ERRO MOZ NOTÍCIAS:", error);
