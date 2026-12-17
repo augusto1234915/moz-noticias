@@ -259,8 +259,11 @@ function htmlResponse(html, status = 200, headers = {}) {
 }
 
 async function siteTemplate(request, env) {
-  const assetUrl = new URL("/", request.url);
-  return env.ASSETS.fetch(new Request(assetUrl, request));
+  // Com html_handling: "none", carregar explicitamente o HTML principal.
+  // As páginas de categorias e artigos usam este ficheiro como modelo.
+  const assetUrl = new URL("/index.html", request.url);
+  const assetRequest = new Request(assetUrl, request);
+  return env.ASSETS.fetch(assetRequest);
 }
 
 function injectSeo(html, { title, description, canonical, image, type = "website", jsonLd = null }) {
