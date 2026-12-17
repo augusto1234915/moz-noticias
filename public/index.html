@@ -867,8 +867,10 @@ const categoryPath = pathParts.length === 1 ? pathParts[0] : null;
 
 if(articleSlug){
   loadArticle(articleSlug);
-}else if(categoryPath && !$("categoryPagination")){
-  loadHome();
+}else if(categoryPath){
+  // As páginas de categoria e Última Hora são montadas no servidor,
+  // incluindo a paginação; não substituir esse conteúdo pelo arquivo limitado da API.
+  if(!$("categoryPagination")) loadHome();
 }else{
   loadHome();
 }
