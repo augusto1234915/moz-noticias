@@ -610,6 +610,28 @@ async function adminRouter(request, env, url) {
     }, 403);
   }
 
+  // Upload de imagens editoriais para o R2 (ficheiros originais, sem compressão).
+  if (path === "/api/admin/upload-image" && method === "POST") {
+    if (!env.MEDIA) return json({ success: false, error: "Armazenamento de imagens não configurado." }, 503);
+    let form;
+    try { form = await request.formData(); } catch { return json({ success: false, error: "Ficheiro inválido." }, 400); }
+    const file = form.get("image");
+    const allowed = new Set(["image/jpeg", "image/png", "image/webp", "image/avif"]);
+    if (!(file instanceof File) || !allowed.has(file.type)) {
+      return json({ success: false, error: "Formato não suportado. Usa JPG, PNG, WebP ou AVIF." }, 415);
+    }
+    if (file.size < 1 || file.size > 10 * 1024 * 1024) {
+      return json({ success: false, error: "A imagem deve ter no máximo 10 MB." }, 413);
+    }
+    const extension = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/avif": "avif" })[file.type];
+    const key = `articles/${new Date().toISOString().slice(0,10)}/${crypto.randomUUID()}.${extension}`;
+    await env.MEDIA.put(key, file.stream(), {
+      httpMetadata: { contentType: file.type, cacheControl: "public, max-age=31536000, immutable" },
+      customMetadata: { originalName: String(file.name || "imagem").slice(0, 120) }
+    });
+    return json({ success: true, image_url: `https://www.moznoticias.com/media/${key}`, key }, 201);
+  }
+
   // Listar notícias
   if (path === "/api/admin/articles" && method === "GET") {
     const result = await env.DB.prepare(`
@@ -947,6 +969,21 @@ export default {
       // Domínio principal canónico: www.moznoticias.com; URLs de teste redireccionam para o domínio oficial.
       if ((url.hostname === "moznoticias.com" || url.hostname.endsWith(".workers.dev")) && (request.method === "GET" || request.method === "HEAD")) {
         return Response.redirect(`https://www.moznoticias.com${url.pathname}${url.search}`, 301);
+      }
+
+      // Entrega pública das imagens armazenadas no R2.
+      if (url.pathname.startsWith("/media/") && (request.method === "GET" || request.method === "HEAD")) {
+        if (!env.MEDIA) return new Response("Armazenamento indisponível.", { status: 503 });
+        const key = decodeURIComponent(url.pathname.slice("/media/".length));
+        if (!key || key.includes("..") || key.startsWith("/")) return new Response("Imagem não encontrada.", { status: 404 });
+        const object = await env.MEDIA.get(key);
+        if (!object) return new Response("Imagem não encontrada.", { status: 404 });
+        const headers = new Headers();
+        object.writeHttpMetadata(headers);
+        headers.set("ETag", object.httpEtag);
+        headers.set("Cache-Control", "public, max-age=31536000, immutable");
+        headers.set("X-Content-Type-Options", "nosniff");
+        return new Response(request.method === "HEAD" ? null : object.body, { headers });
       }
 
       // Sitemap XML principal.
