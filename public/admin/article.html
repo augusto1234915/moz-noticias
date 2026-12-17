@@ -476,17 +476,17 @@ function updateCharacterCounters() {
   const title = document.getElementById("title");
   const summary = document.getElementById("summary");
   const content = document.getElementById("content");
-  const update = (id, value, max, note = "") => {
+  const update = (id, value, max, recommended, note = "") => {
     const node = document.getElementById(id);
     node.textContent = max
       ? `${value.length} / ${max} caracteres${note}`
       : `${value.length.toLocaleString("pt-MZ")} caracteres escritos`;
-    node.classList.toggle("near-limit", Boolean(max) && value.length >= max * 0.85 && value.length <= max);
+    node.classList.toggle("near-limit", Boolean(max) && value.length > recommended && value.length < max);
     node.classList.toggle("over-limit", Boolean(max) && value.length >= max);
   };
-  update("titleCounter", title.value, 250, " · recomendado: até 70");
-  update("summaryCounter", summary.value, 300, " · recomendado: 150–160");
-  update("contentCounter", content.value, 0);
+  update("titleCounter", title.value, 250, 70, " · recomendado: até 70");
+  update("summaryCounter", summary.value, 300, 160, " · recomendado: 150–160");
+  update("contentCounter", content.value, 0, 0);
 }
 
 ["title", "summary", "content"].forEach(id => {
