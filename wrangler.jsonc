@@ -8,6 +8,9 @@
     "binding": "ASSETS",
     "run_worker_first": ["/*"]
   },
+  "r2_buckets": [
+    { "binding": "MEDIA", "bucket_name": "moz-noticias-media" }
+  ],
   "d1_databases": [
     {
       "binding": "DB",
