@@ -437,8 +437,8 @@ img{max-width:100%;height:auto}
   .news-content p{font-size:12px}
   .lead-main{min-height:290px}
   .lead-copy h1{font-size:21px}
-  .lead-side{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .lead-small img{aspect-ratio:4/3;height:auto;min-height:0}
+  .lead-side{grid-template-columns:1fr;grid-template-rows:repeat(2,minmax(120px,auto))}
+  .lead-small{grid-template-columns:38% 1fr;align-items:stretch}.lead-small img{aspect-ratio:auto;height:100%;min-height:110px}
   .lead-small-copy h2{font-size:12px;overflow-wrap:anywhere}
   .article-page{padding:15px;border-radius:10px}
   .article-page h1{font-size:22px;line-height:1.3;overflow-wrap:anywhere}
@@ -742,7 +742,7 @@ async function loadHome(){
       return;
     }
 
-    const lead = articles.slice(0,5);
+    const lead = articles.slice(0,3);
     if(lead.length){
       $("leadNews").innerHTML = `
         ${leadCard(lead[0], true)}
