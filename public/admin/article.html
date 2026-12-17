@@ -177,6 +177,22 @@ button:disabled {
   .card { padding:18px; }
   main { margin-top:25px; }
 }
+
+/* Editor editorial refinado */
+body{background:linear-gradient(180deg,#edf3fb 0,#f7f9fc 260px)}
+header{position:sticky;top:0;z-index:5;box-shadow:0 4px 18px #10213b0b}
+main{max-width:1080px;margin:38px auto 60px}
+.card{border-radius:16px;padding:30px;box-shadow:0 12px 35px #10213b0a}
+.field label{color:#1d3557}
+input,textarea,select{border-color:#dce4ef;border-radius:9px;transition:.18s}
+input:focus,textarea:focus,select:focus{outline:3px solid #0755c91a;border-color:#0755c9}
+#content{min-height:360px}
+.upload-box{border:1.5px dashed #9db5d7;border-radius:12px;padding:18px;background:#f8fbff}
+.upload-box input[type=file]{border:0;padding:8px 0;background:transparent}
+.image-preview{display:none;max-width:100%;max-height:320px;object-fit:contain;border-radius:10px;margin-top:14px;background:#e9eef6}
+.upload-note{font-size:12px;color:#61738b;line-height:1.6;margin-top:8px}
+#uploadStatus{font-size:13px;margin-top:8px;color:#0755c9}
+@media(max-width:650px){main{margin:22px auto 40px}.card{padding:18px}}
 </style>
 </head>
 
@@ -241,14 +257,15 @@ button:disabled {
       </div>
 
       <div class="field">
-        <label for="image_url">Imagem da notícia</label>
-        <input
-          type="url"
-          id="image_url"
-          placeholder="https://exemplo.com/imagem.jpg">
-        <div class="help">
-          Por enquanto, utiliza o endereço HTTPS de uma imagem.
+        <label for="imageFile">Imagem da notícia</label>
+        <div class="upload-box">
+          <input type="file" id="imageFile" accept="image/jpeg,image/png,image/webp,image/avif">
+          <div class="upload-note">Escolhe uma imagem do computador (JPG, PNG, WebP ou AVIF), até 10 MB. O ficheiro original será guardado sem compressão para preservar a qualidade.</div>
+          <div id="uploadStatus" aria-live="polite">Nenhuma imagem nova seleccionada.</div>
+          <img id="imagePreview" class="image-preview" alt="Pré-visualização da imagem seleccionada">
         </div>
+        <div class="help" style="margin-top:10px">Ou cola um endereço HTTPS de uma imagem:</div>
+        <input type="url" id="image_url" placeholder="https://exemplo.com/imagem.jpg">
       </div>
 
       <div class="grid">
@@ -315,6 +332,7 @@ const saveButton = document.getElementById("saveButton");
 const message = document.getElementById("message");
 
 let originalArticle = null;
+let selectedImageFile = null;
 
 function showMessage(text, type = "error") {
   message.textContent = text;
@@ -485,6 +503,40 @@ document.getElementById("slug").addEventListener("input", () => {
 });
 document.getElementById("category_id").addEventListener("change", updateSlugPreview);
 
+
+document.getElementById("imageFile").addEventListener("change", event => {
+  selectedImageFile = event.target.files && event.target.files[0] ? event.target.files[0] : null;
+  const preview = document.getElementById("imagePreview");
+  const status = document.getElementById("uploadStatus");
+  if (!selectedImageFile) { preview.style.display = "none"; status.textContent = "Nenhuma imagem nova seleccionada."; return; }
+  if (selectedImageFile.size > 10 * 1024 * 1024) {
+    event.target.value = ""; selectedImageFile = null;
+    status.textContent = "A imagem ultrapassa o limite de 10 MB."; preview.style.display = "none"; return;
+  }
+  const localUrl = URL.createObjectURL(selectedImageFile);
+  preview.src = localUrl; preview.style.display = "block";
+  status.textContent = selectedImageFile.name + " · " + (selectedImageFile.size / 1024 / 1024).toFixed(2) + " MB · pronta para carregar.";
+  document.getElementById("image_url").value = "";
+});
+
+async function uploadSelectedImage() {
+  if (!selectedImageFile) return document.getElementById("image_url").value.trim();
+  const status = document.getElementById("uploadStatus");
+  status.textContent = "A carregar imagem original para o servidor...";
+  const formData = new FormData();
+  formData.append("image", selectedImageFile);
+  const response = await fetch(API + "/upload-image", {
+    method: "POST", credentials: "same-origin", body: formData
+  });
+  const data = await response.json().catch(() => ({}));
+  if (response.status === 401 || response.status === 403) { window.location.href = "/admin/"; throw new Error("Sessão expirada. Entre novamente."); }
+  if (!response.ok || !data.success || !data.image_url) throw new Error(data.error || "Não foi possível carregar a imagem.");
+  status.textContent = "Imagem carregada com qualidade original.";
+  document.getElementById("image_url").value = data.image_url;
+  selectedImageFile = null;
+  return data.image_url;
+}
+
 async function initialize() {
   try {
     await checkSession();
@@ -510,13 +562,15 @@ form.addEventListener("submit", async event => {
   message.className = "";
   message.textContent = "";
 
+  let uploadedImageUrl = document.getElementById("image_url").value.trim();
+
   const data = {
     title: document.getElementById("title").value.trim(),
     slug: document.getElementById("slug").value.trim() || slugify(document.getElementById("title").value),
     summary: document.getElementById("summary").value.trim(),
     content: document.getElementById("content").value.trim(),
     author: document.getElementById("author").value.trim() || "Redacção MOZ NOTÍCIAS",
-    image_url: document.getElementById("image_url").value.trim(),
+    image_url: uploadedImageUrl,
     category_id: document.getElementById("category_id").value || null,
     status: document.getElementById("status").value,
     meta_title: document.getElementById("meta_title").value.trim(),
@@ -524,6 +578,11 @@ form.addEventListener("submit", async event => {
   };
 
   try {
+    if (selectedImageFile) {
+      uploadedImageUrl = await uploadSelectedImage();
+      data.image_url = uploadedImageUrl;
+    }
+
     if (!data.title || !data.content) {
       throw new Error("O título e o conteúdo são obrigatórios.");
     }
