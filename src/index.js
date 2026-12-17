@@ -361,7 +361,7 @@ function renderArticleMarkup(article, canonical, related = [], popular = []) {
         <span class="category">${escapeHTML(article.category || "Notícias")}</span>
         <h1>${escapeHTML(article.title)}</h1>
         <div class="article-info">Por ${escapeHTML(article.author || "Redacção MOZ NOTÍCIAS")} · <time datetime="${escapeHTML(date)}">${escapeHTML(date.slice(0,10))}</time></div>
-        ${article.image_url ? `<img class="article-cover" src="${escapeHTML(article.image_url)}" alt="${escapeHTML(article.title)}">` : ""}
+        ${article.image_url ? `<img class="article-cover" src="${escapeHTML(article.image_url)}" alt="${escapeHTML(article.title)}" loading="eager" decoding="async" fetchpriority="high">` : ""}
         ${article.summary ? `<div class="article-summary">${escapeHTML(article.summary)}</div>` : ""}
         <div class="article-body">${escapeHTML(article.content).replace(/\n/g, "<br>")}</div>
         ${article.related_url ? `<div class="read-also"><strong>Leia também:</strong> <a href="${escapeHTML(article.related_url)}">${escapeHTML(article.related_title || "Leia esta notícia relacionada")}</a></div>` : ""}
@@ -457,7 +457,7 @@ async function renderCategoryPage(request, env, category, articles, pagination =
   let html = await response.text();
   const cards = articles.map((article) => {
     const href = articlePermalink(article, origin);
-    return `<article class="news-card"><a href="${href}">${article.image_url ? `<img class="news-image" src="${escapeHTML(article.image_url)}" alt="${escapeHTML(article.title)}" loading="lazy">` : ""}<div class="news-content"><span class="category">${escapeHTML(article.category || category.name)}</span><h3>${escapeHTML(article.title)}</h3><p>${escapeHTML(article.summary || "")}</p></div></a></article>`;
+    return `<article class="news-card"><a href="${href}">${article.image_url ? `<img class="news-image" src="${escapeHTML(article.image_url)}" alt="${escapeHTML(article.title)}" loading="lazy" decoding="async">` : ""}<div class="news-content"><span class="category">${escapeHTML(article.category || category.name)}</span><h3>${escapeHTML(article.title)}</h3><p>${escapeHTML(article.summary || "")}</p></div></a></article>`;
   }).join("");
   const pageLinks = [];
   const first = Math.max(1, page - 3);
