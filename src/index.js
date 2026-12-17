@@ -913,6 +913,38 @@ export default {
     const url = new URL(request.url);
 
     try {
+      // Encerrar URLs legados do Blogger antes de qualquer entrega de Assets
+      // ou canonicalização de hostname. Não afecta APIs, painel, categorias ou conteúdo novo.
+      const legacyPath = url.pathname;
+      const isLegacySearchOrFeed =
+        /^\/search(?:\/|$)/i.test(legacyPath) ||
+        /^\/(?:atom\.xml|rss\.xml)$/i.test(legacyPath) ||
+        /^\/feeds(?:\/|$)/i.test(legacyPath);
+
+      if (isLegacySearchOrFeed && (request.method === "GET" || request.method === "HEAD")) {
+        return Response.redirect("https://www.moznoticias.com/", 301);
+      }
+
+      const isLegacyBloggerArticle =
+        /^\/\d{4}\/(?:0[1-9]|1[0-2])\/[^/]+\.html$/i.test(legacyPath);
+      const isLegacyBloggerArchive =
+        /^\/\d{4}(?:\/(?:0[1-9]|1[0-2]))?\/?$/.test(legacyPath);
+      const isLegacyBloggerPage =
+        /^\/p\/[^/]+\.html$/i.test(legacyPath);
+
+      if ((isLegacyBloggerArticle || isLegacyBloggerArchive || isLegacyBloggerPage) &&
+          (request.method === "GET" || request.method === "HEAD")) {
+        const goneHtml = "<!doctype html><html lang='pt-MZ'><head><meta charset='utf-8'><meta name='robots' content='noindex,nofollow'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Conteúdo removido | MOZ NOTÍCIAS</title></head><body><main><h1>Conteúdo removido permanentemente</h1><p>Este endereço antigo já não está disponível no MOZ NOTÍCIAS.</p></main></body></html>";
+        return new Response(request.method === "HEAD" ? null : goneHtml, {
+          status: 410,
+          headers: {
+            "Content-Type": "text/html; charset=utf-8",
+            "X-Robots-Tag": "noindex, nofollow",
+            "Cache-Control": "public, max-age=86400"
+          }
+        });
+      }
+
       // Domínio principal canónico: www.moznoticias.com; URLs de teste redireccionam para o domínio oficial.
       if ((url.hostname === "moznoticias.com" || url.hostname.endsWith(".workers.dev")) && (request.method === "GET" || request.method === "HEAD")) {
         return Response.redirect(`https://www.moznoticias.com${url.pathname}${url.search}`, 301);
@@ -955,13 +987,6 @@ export default {
 
       if (url.pathname === "/robots.txt" && request.method === "GET") {
         return new Response(`User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\nSitemap: https://www.moznoticias.com/sitemap.xml\nSitemap: https://www.moznoticias.com/news-sitemap.xml\n`, {headers:{"Content-Type":"text/plain; charset=utf-8"}});
-      }
-
-      // Compatibilidade com endereços antigos do Blogger /AAAA/MM/slug.html.
-      const bloggerPath = url.pathname.match(/^\/(\d{4})\/(\d{2})\/([a-z0-9-]+)\.html$/i);
-      if (bloggerPath && request.method === "GET") {
-        const legacyArticle = await findPublishedArticle(env, bloggerPath[3]);
-        if (legacyArticle) return Response.redirect(articlePermalink(legacyArticle, url.origin), 301);
       }
 
       // Compatibilidade com links antigos do frontend /?artigo=slug.
