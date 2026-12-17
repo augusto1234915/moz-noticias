@@ -920,6 +920,14 @@ export default {
         if (oldArticle) return Response.redirect(articlePermalink(oldArticle, url.origin), 301);
       }
 
+      // API pública de categorias: tratar antes das rotas de permalinks.
+      if (url.pathname === "/api/categories" && request.method === "GET") {
+        const result = await env.DB.prepare(
+          "SELECT id, name, slug FROM categories ORDER BY name"
+        ).all();
+        return json(result.results || []);
+      }
+
       // Permalink novo: /categoria/slug/
       const permalinkMatch = url.pathname.match(/^\/([a-z0-9-]+)\/([a-z0-9-]+)\/?$/i);
       if (permalinkMatch && request.method === "GET" && !["api", "admin"].includes(permalinkMatch[1])) {
