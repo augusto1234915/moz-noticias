@@ -283,6 +283,7 @@ h1{font-size:25px;margin:0 0 7px}
         <a class="active" href="/admin/"><span>▦</span> Painel</a>
         <a href="/admin/articles.html"><span>▤</span> Notícias</a>
         <a href="/admin/article.html"><span>＋</span> Nova notícia</a>
+        <a href="/admin/categories.html"><span>▧</span> Categorias</a>
       </nav>
 
       <div class="menu-title">PORTAL</div>
@@ -338,6 +339,11 @@ h1{font-size:25px;margin:0 0 7px}
               A verificar...
             </div>
           </div>
+
+          <div class="card">
+            <div class="card-label">Categorias activas</div>
+            <div class="card-value" id="categoryCount">—</div>
+          </div>
         </div>
 
         <div class="panel" id="noticias">
@@ -356,6 +362,15 @@ h1{font-size:25px;margin:0 0 7px}
             </table>
           </div>
           <div class="empty" id="message">A carregar informações...</div>
+        </div>
+
+        <div class="panel" style="margin-top:22px">
+          <div class="panel-head">SEO técnico do portal</div>
+          <div style="padding:18px;display:flex;gap:12px;flex-wrap:wrap;font-size:13px">
+            <a href="/sitemap.xml" target="_blank" rel="noopener">Sitemap principal</a>
+            <a href="/news-sitemap.xml" target="_blank" rel="noopener">Google News sitemap</a>
+            <a href="/robots.txt" target="_blank" rel="noopener">Robots.txt</a>
+          </div>
         </div>
 
         <div class="status">
@@ -532,12 +547,16 @@ async function carregarPainel(){
   const recentArticles = document.getElementById("recentArticles");
 
   try{
-    const [statusResponse, articlesResponse] = await Promise.all([
+    const [statusResponse, articlesResponse, categoriesResponse] = await Promise.all([
       fetch("/api/status", {
         cache:"no-store",
         credentials:"same-origin"
       }),
       fetch("/api/admin/articles", {
+        cache:"no-store",
+        credentials:"same-origin"
+      }),
+      fetch("/api/admin/categories", {
         cache:"no-store",
         credentials:"same-origin"
       })
@@ -548,14 +567,15 @@ async function carregarPainel(){
       return;
     }
 
-    if(!statusResponse.ok || !articlesResponse.ok){
+    if(!statusResponse.ok || !articlesResponse.ok || !categoriesResponse.ok){
       throw new Error("Não foi possível consultar o servidor.");
     }
 
     const statusData = await statusResponse.json();
     const articles = await articlesResponse.json();
+    const categories = await categoriesResponse.json();
 
-    if(!statusData.success || !Array.isArray(articles)){
+    if(!statusData.success || !Array.isArray(articles) || !Array.isArray(categories)){
       throw new Error(statusData.error || "Resposta inválida do servidor.");
     }
 
@@ -566,6 +586,7 @@ async function carregarPainel(){
     publishedCount.textContent = String(published);
     draftCount.textContent = String(drafts);
     database.textContent = "Ligada";
+    document.getElementById("categoryCount").textContent = String(categories.length);
 
     const recent = articles.slice(0, 6);
     recentArticles.innerHTML = recent.map(item => {
