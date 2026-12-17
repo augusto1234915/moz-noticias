@@ -1375,11 +1375,11 @@ export default {
 
 
       // Servir as páginas do painel sem provocar redireccionamento entre
-      // /admin/ e /admin/index.html (o modo HTML dos Assets pode normalizar index.html).
+      // Com html_handling: "none", pedir explicitamente o index.html do painel.
       const adminPages = {
-        "/admin": "/admin/",
-        "/admin/": "/admin/",
-        "/admin/index.html": "/admin/",
+        "/admin": "/admin/index.html",
+        "/admin/": "/admin/index.html",
+        "/admin/index.html": "/admin/index.html",
         "/admin/articles.html": "/admin/articles.html",
         "/admin/article.html": "/admin/article.html",
         "/admin/categories.html": "/admin/categories.html"
