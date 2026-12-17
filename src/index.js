@@ -843,13 +843,62 @@ async function adminRouter(request, env, url) {
     });
   }
 
-  // Categorias para administração
+  // Gestão de categorias editoriais
   if (path === "/api/admin/categories" && method === "GET") {
     const result = await env.DB.prepare(
       "SELECT id, name, slug FROM categories ORDER BY name"
     ).all();
+    return json(result.results || []);
+  }
 
-    return json(result.results);
+  if (path === "/api/admin/categories" && method === "POST") {
+    const data = await bodyJson(request);
+    const name = String(data?.name || "").trim();
+    const slug = makeSlug(data?.slug || name);
+    if (name.length < 2 || name.length > 60 || !slug) {
+      return json({ success: false, error: "Indica um nome de categoria válido (2 a 60 caracteres)." }, 400);
+    }
+    const duplicate = await env.DB.prepare(
+      "SELECT id FROM categories WHERE slug = ? LIMIT 1"
+    ).bind(slug).first();
+    if (duplicate) return json({ success: false, error: "Já existe uma categoria com esse endereço." }, 409);
+    const result = await env.DB.prepare(
+      "INSERT INTO categories (name, slug) VALUES (?, ?)"
+    ).bind(name, slug).run();
+    return json({ success: true, id: result.meta.last_row_id, name, slug }, 201);
+  }
+
+  const categoryAdminMatch = path.match(/^\\/api\\/admin\\/categories\\/(\\d+)$/);
+  if (categoryAdminMatch && method === "PUT") {
+    const id = Number(categoryAdminMatch[1]);
+    const data = await bodyJson(request);
+    const name = String(data?.name || "").trim();
+    const slug = makeSlug(data?.slug || name);
+    if (name.length < 2 || name.length > 60 || !slug) {
+      return json({ success: false, error: "Indica um nome de categoria válido (2 a 60 caracteres)." }, 400);
+    }
+    const existing = await env.DB.prepare("SELECT id FROM categories WHERE id = ?").bind(id).first();
+    if (!existing) return json({ success: false, error: "Categoria não encontrada." }, 404);
+    const duplicate = await env.DB.prepare(
+      "SELECT id FROM categories WHERE slug = ? AND id != ? LIMIT 1"
+    ).bind(slug, id).first();
+    if (duplicate) return json({ success: false, error: "Já existe outra categoria com esse endereço." }, 409);
+    await env.DB.prepare("UPDATE categories SET name = ?, slug = ? WHERE id = ?").bind(name, slug, id).run();
+    return json({ success: true, id, name, slug });
+  }
+
+  if (categoryAdminMatch && method === "DELETE") {
+    const id = Number(categoryAdminMatch[1]);
+    const existing = await env.DB.prepare("SELECT id, name FROM categories WHERE id = ?").bind(id).first();
+    if (!existing) return json({ success: false, error: "Categoria não encontrada." }, 404);
+    const linked = await env.DB.prepare(
+      "SELECT COUNT(*) AS total FROM articles WHERE category_id = ?"
+    ).bind(id).first();
+    if ((linked?.total || 0) > 0) {
+      return json({ success: false, error: "Esta categoria tem notícias associadas. Transfere primeiro essas notícias para outra categoria." }, 409);
+    }
+    await env.DB.prepare("DELETE FROM categories WHERE id = ?").bind(id).run();
+    return json({ success: true, message: "Categoria eliminada." });
   }
 
   return json({
