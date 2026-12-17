@@ -258,6 +258,53 @@ function htmlResponse(html, status = 200, headers = {}) {
   });
 }
 
+async function ensureEditorialTables(env) {
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS article_stats (
+    article_id INTEGER PRIMARY KEY,
+    views INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+  )`).run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS article_extras (
+    article_id INTEGER PRIMARY KEY,
+    related_url TEXT,
+    FOREIGN KEY(article_id) REFERENCES articles(id) ON DELETE CASCADE
+  )`).run();
+}
+
+function normalizeRelatedArticleUrl(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  try {
+    const parsed = new URL(raw, "https://www.moznoticias.com");
+    if (!["moznoticias.com", "www.moznoticias.com"].includes(parsed.hostname.toLowerCase())) return null;
+    if (parsed.protocol !== "https:") return null;
+    if (!/^\/[a-z0-9-]+\/[a-z0-9-]+\/?$/i.test(parsed.pathname)) return null;
+    return "https://www.moznoticias.com" + parsed.pathname.replace(/\/$/, "") + "/";
+  } catch {
+    return null;
+  }
+}
+
+function isLikelyHumanRequest(request) {
+  const ua = request.headers.get("User-Agent") || "";
+  return !/(bot|crawler|spider|slurp|preview|facebookexternalhit|whatsapp|telegram|headless)/i.test(ua);
+}
+
+async function getPopularArticles(env, excludeId = 0) {
+  const result = await env.DB.prepare(`
+    SELECT a.title, a.slug, c.name AS category, c.slug AS category_slug,
+           COALESCE(s.views, 0) AS views
+    FROM articles a
+    LEFT JOIN categories c ON c.id = a.category_id
+    LEFT JOIN article_stats s ON s.article_id = a.id
+    WHERE a.status = 'published' AND a.id != ?
+    ORDER BY COALESCE(s.views, 0) DESC,
+             COALESCE(a.published_at, a.created_at) DESC
+    LIMIT 5
+  `).bind(excludeId).all();
+  return result.results || [];
+}
+
 async function siteTemplate(request, env) {
   // Com html_handling: "none", carregar explicitamente o HTML principal.
   // As páginas de categorias e artigos usam este ficheiro como modelo.
@@ -287,20 +334,35 @@ function injectSeo(html, { title, description, canonical, image, type = "website
     .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHTML(title)}</title>`);
 }
 
-function renderArticleMarkup(article, canonical) {
+function renderArticleMarkup(article, canonical, related = [], popular = []) {
   const categoryUrl = `/${makeSlug(article.category_slug || "noticias")}/`;
   const date = article.published_at || new Date().toISOString();
+  const popularMarkup = popular.map(item => {
+    const href = articlePermalink(item, canonical);
+    return `<li><a href="${href}">${escapeHTML(item.title)}</a><small>${Number(item.views || 0).toLocaleString("pt-MZ")} visualizações</small></li>`;
+  }).join("");
+  const relatedMarkup = related.map(item => {
+    const href = articlePermalink(item, canonical);
+    return `<article class="news-card"><a href="${href}"><div class="news-content"><span class="category">${escapeHTML(item.category || "Notícias")}</span><h3>${escapeHTML(item.title)}</h3></div></a></article>`;
+  }).join("");
   return `<div id="articleView">
-    <article class="article-page">
-      <nav aria-label="Breadcrumb"><a href="/">Início</a> › <a href="${categoryUrl}">${escapeHTML(article.category || "Notícias")}</a> › <span>${escapeHTML(article.title)}</span></nav>
-      <span class="category">${escapeHTML(article.category || "Notícias")}</span>
-      <h1>${escapeHTML(article.title)}</h1>
-      <div class="article-info">Por ${escapeHTML(article.author || "Redacção MOZ NOTÍCIAS")} · <time datetime="${escapeHTML(date)}">${escapeHTML(date.slice(0,10))}</time></div>
-      ${article.image_url ? `<img class="article-cover" src="${escapeHTML(article.image_url)}" alt="${escapeHTML(article.title)}">` : ""}
-      ${article.summary ? `<div class="article-summary">${escapeHTML(article.summary)}</div>` : ""}
-      <div class="article-body">${escapeHTML(article.content).replace(/\n/g, "<br>")}</div>
-      <p><a class="back-link" href="${categoryUrl}">Mais notícias de ${escapeHTML(article.category || "Notícias")}</a></p>
-    </article>
+    <div class="article-layout">
+      <article class="article-page">
+        <nav aria-label="Breadcrumb"><a href="/">Início</a> › <a href="${categoryUrl}">${escapeHTML(article.category || "Notícias")}</a> › <span>${escapeHTML(article.title)}</span></nav>
+        <span class="category">${escapeHTML(article.category || "Notícias")}</span>
+        <h1>${escapeHTML(article.title)}</h1>
+        <div class="article-info">Por ${escapeHTML(article.author || "Redacção MOZ NOTÍCIAS")} · <time datetime="${escapeHTML(date)}">${escapeHTML(date.slice(0,10))}</time></div>
+        ${article.image_url ? `<img class="article-cover" src="${escapeHTML(article.image_url)}" alt="${escapeHTML(article.title)}">` : ""}
+        ${article.summary ? `<div class="article-summary">${escapeHTML(article.summary)}</div>` : ""}
+        <div class="article-body">${escapeHTML(article.content).replace(/\n/g, "<br>")}</div>
+        ${article.related_url ? `<div class="read-also"><strong>Leia também:</strong> <a href="${escapeHTML(article.related_url)}">${escapeHTML(article.related_title || "Leia esta notícia relacionada")}</a></div>` : ""}
+        <section class="share-section"><h2>Partilhar esta notícia</h2><p>Utilize as opções de partilha disponíveis no seu dispositivo.</p></section>
+        <section class="author-profile"><h2>Perfil jornalístico</h2><strong>${escapeHTML(article.author || "Redacção MOZ NOTÍCIAS")}</strong><p>Autor desta publicação no MOZ NOTÍCIAS. Consulte os nossos <a href="/contactos/">contactos</a> e a <a href="/politica-editorial/">política editorial</a>.</p></section>
+        <section class="related-section"><div class="section-title"><h2>Notícias Relacionadas</h2></div><div class="news-grid">${relatedMarkup || '<div class="empty">Ainda não existem notícias relacionadas.</div>'}</div><p class="latest-cta"><a href="/ultima-hora/">Ver notícias de última hora →</a></p></section>
+        <p><a class="back-link" href="${categoryUrl}">Mais notícias de ${escapeHTML(article.category || "Notícias")}</a></p>
+      </article>
+      <aside class="popular-sidebar"><h2>Notícias populares</h2><ol>${popularMarkup || '<li class="popular-empty">As notícias mais lidas aparecerão aqui.</li>'}</ol></aside>
+    </div>
   </div>`;
 }
 
@@ -318,6 +380,29 @@ async function renderArticlePage(request, env, article) {
   const description = article.meta_description || article.summary || article.title;
   const date = article.published_at || new Date().toISOString();
   const canonicalBase = canonicalOrigin(origin);
+
+  await ensureEditorialTables(env);
+  const extra = await env.DB.prepare("SELECT related_url FROM article_extras WHERE article_id = ?").bind(article.id).first();
+  article.related_url = extra?.related_url || "";
+  const relatedResult = await env.DB.prepare(`
+    SELECT a.title, a.slug, a.summary, a.image_url, a.published_at,
+           c.name AS category, c.slug AS category_slug
+    FROM articles a LEFT JOIN categories c ON c.id = a.category_id
+    WHERE a.status = 'published' AND a.id != ?
+    ORDER BY CASE WHEN ? IS NOT NULL AND a.category_id = ? THEN 0 ELSE 1 END,
+             COALESCE(a.published_at, a.created_at) DESC
+    LIMIT 4
+  `).bind(article.id, article.category_id, article.category_id).all();
+  const popular = await getPopularArticles(env, article.id);
+  const related = relatedResult.results || [];
+  if (article.related_url) {
+    const linkedSlug = article.related_url.match(/^https:\/\/www\.moznoticias\.com\/[^/]+\/([^/]+)\/$/)?.[1];
+    if (linkedSlug) {
+      const linked = await findPublishedArticle(env, linkedSlug);
+      article.related_title = linked?.title || "";
+    }
+  }
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": [
@@ -344,7 +429,7 @@ async function renderArticlePage(request, env, article) {
   };
   const response = await siteTemplate(request, env);
   let html = await response.text();
-  html = html.replace('<div id="articleView" hidden></div>', renderArticleMarkup(article, canonical))
+  html = html.replace('<div id="articleView" hidden></div>', renderArticleMarkup(article, canonical, related, popular))
     .replace('<div id="homeView">', '<div id="homeView" hidden>');
   html = injectSeo(html, {
     title: `${article.meta_title || article.title} | MOZ NOTÍCIAS`,
@@ -354,19 +439,29 @@ async function renderArticlePage(request, env, article) {
   return htmlResponse(html);
 }
 
-async function renderCategoryPage(request, env, category, articles) {
+async function renderCategoryPage(request, env, category, articles, pagination = {}) {
   const origin = new URL(request.url).origin;
   const canonical = categoryPermalink(category, origin);
+  const page = Math.max(1, Number(pagination.page) || 1);
+  const totalPages = Math.max(1, Number(pagination.totalPages) || 1);
+  const pageSize = Number(pagination.pageSize) || 12;
   const response = await siteTemplate(request, env);
   let html = await response.text();
   const cards = articles.map((article) => {
     const href = articlePermalink(article, origin);
-    return `<article class="news-card"><a href="${href}">${article.image_url ? `<img class="news-image" src="${escapeHTML(article.image_url)}" alt="${escapeHTML(article.title)}" loading="lazy">` : ""}<div class="news-content"><span class="category">${escapeHTML(category.name)}</span><h3>${escapeHTML(article.title)}</h3><p>${escapeHTML(article.summary || "")}</p></div></a></article>`;
+    return `<article class="news-card"><a href="${href}">${article.image_url ? `<img class="news-image" src="${escapeHTML(article.image_url)}" alt="${escapeHTML(article.title)}" loading="lazy">` : ""}<div class="news-content"><span class="category">${escapeHTML(article.category || category.name)}</span><h3>${escapeHTML(article.title)}</h3><p>${escapeHTML(article.summary || "")}</p></div></a></article>`;
   }).join("");
+  const pageLinks = [];
+  const first = Math.max(1, page - 3);
+  const last = Math.min(totalPages, Math.max(7, page + 3));
+  for (let p = first; p <= last; p++) {
+    pageLinks.push(`<a href="${canonical}${p > 1 ? `?page=${p}` : ""}" ${p === page ? 'aria-current="page" class="current"' : ""}>${p}</a>`);
+  }
+  const paginationMarkup = totalPages > 1 ? `<nav class="pagination" aria-label="Paginação">${page > 1 ? `<a href="${canonical}?page=${page-1}">‹ Anterior</a>` : ""}${pageLinks.join("")}${page < totalPages ? `<a href="${canonical}?page=${page+1}">Seguinte ›</a>` : ""}</nav>` : "";
   const homeStart = html.indexOf('<div id="homeView">');
   const mainEnd = html.indexOf("</main>", homeStart);
   if (homeStart >= 0 && mainEnd > homeStart) {
-    const categoryMarkup = `<div id="homeView"><section><div class="section-title"><h1>${escapeHTML(category.name)}</h1></div><div class="news-grid">${cards || '<div class="empty">Ainda não existem notícias nesta categoria.</div>'}</div></section></div>`;
+    const categoryMarkup = `<div id="homeView"><section><div class="section-title"><h1>${escapeHTML(category.name)}</h1><span>${pageSize} notícias por página</span></div><div class="news-grid">${cards || '<div class="empty">Ainda não existem notícias nesta categoria.</div>'}</div><div id="categoryPagination">${paginationMarkup}</div></section></div>`;
     html = html.slice(0, homeStart) + categoryMarkup + html.slice(mainEnd);
   }
   html = injectSeo(html, {
@@ -613,6 +708,8 @@ async function adminRouter(request, env, url) {
     }, 403);
   }
 
+  await ensureEditorialTables(env);
+
   // Upload de imagens editoriais para o R2 (ficheiros originais, sem compressão).
   if (path === "/api/admin/upload-image" && method === "POST") {
     if (!env.MEDIA) return json({ success: false, error: "Armazenamento de imagens não configurado." }, 503);
@@ -638,9 +735,10 @@ async function adminRouter(request, env, url) {
   // Listar notícias
   if (path === "/api/admin/articles" && method === "GET") {
     const result = await env.DB.prepare(`
-      SELECT a.*, c.name AS category
+      SELECT a.*, c.name AS category, x.related_url
       FROM articles a
       LEFT JOIN categories c ON a.category_id = c.id
+      LEFT JOIN article_extras x ON x.article_id = a.id
       ORDER BY a.created_at DESC
     `).all();
 
@@ -670,10 +768,13 @@ async function adminRouter(request, env, url) {
     const content = String(data.content || "").trim();
     const summary = String(data.summary || "").trim();
     const image = String(data.image_url || "").trim();
+    const relatedUrl = normalizeRelatedArticleUrl(data.related_url);
     const status = data.status === "published" ? "published" : "draft";
     const categoryId = Number(data.category_id) || null;
 
-    if (!title || title.length > 250 || !content) {
+    if (relatedUrl === null) return json({ success: false, error: "O link Leia também deve ser uma publicação do MOZ NOTÍCIAS, no formato https://www.moznoticias.com/categoria/noticia/." }, 400);
+
+    if (!title || title.length > 250 || summary.length > 300 || !content) {
       return json({
         success: false,
         error: "O título e o conteúdo são obrigatórios."
@@ -734,6 +835,13 @@ async function adminRouter(request, env, url) {
       publishedAt
     ).run();
 
+    if (relatedUrl) {
+      await env.DB.prepare("INSERT INTO article_extras (article_id, related_url) VALUES (?, ?) ON CONFLICT(article_id) DO UPDATE SET related_url = excluded.related_url")
+        .bind(result.meta.last_row_id, relatedUrl).run();
+    } else {
+      await env.DB.prepare("DELETE FROM article_extras WHERE article_id = ?").bind(result.meta.last_row_id).run();
+    }
+
     return json({
       success: true,
       id: result.meta.last_row_id,
@@ -757,10 +865,13 @@ async function adminRouter(request, env, url) {
     const content = String(data.content || "").trim();
     const summary = String(data.summary || "").trim();
     const image = String(data.image_url || "").trim();
+    const relatedUrl = normalizeRelatedArticleUrl(data.related_url);
     const status = data.status === "published" ? "published" : "draft";
     const categoryId = Number(data.category_id) || null;
 
-    if (!title || title.length > 250 || !content) {
+    if (relatedUrl === null) return json({ success: false, error: "O link Leia também deve ser uma publicação do MOZ NOTÍCIAS, no formato https://www.moznoticias.com/categoria/noticia/." }, 400);
+
+    if (!title || title.length > 250 || summary.length > 300 || !content) {
       return json({
         success: false,
         error: "O título e o conteúdo são obrigatórios."
@@ -838,6 +949,13 @@ async function adminRouter(request, env, url) {
       publishedAt,
       id
     ).run();
+
+    if (relatedUrl) {
+      await env.DB.prepare("INSERT INTO article_extras (article_id, related_url) VALUES (?, ?) ON CONFLICT(article_id) DO UPDATE SET related_url = excluded.related_url")
+        .bind(id, relatedUrl).run();
+    } else {
+      await env.DB.prepare("DELETE FROM article_extras WHERE article_id = ?").bind(id).run();
+    }
 
     return json({
       success: true,
@@ -1070,7 +1188,29 @@ export default {
         if (url.pathname.replace(/\/$/, "") !== new URL(correctUrl).pathname.replace(/\/$/, "")) {
           return Response.redirect(correctUrl, 301);
         }
+        await ensureEditorialTables(env);
+        if (request.method === "GET" && isLikelyHumanRequest(request)) {
+          await env.DB.prepare(`INSERT INTO article_stats (article_id, views) VALUES (?, 1)
+            ON CONFLICT(article_id) DO UPDATE SET views = views + 1, updated_at = CURRENT_TIMESTAMP`).bind(article.id).run();
+        }
         return await renderArticlePage(request, env, article);
+      }
+
+      // Arquivo Última Hora: mais notícias por página do que nas categorias.
+      if (url.pathname.replace(/\/$/, "") === "/ultima-hora" && request.method === "GET") {
+        const page = Math.max(1, Math.min(10000, Number(url.searchParams.get("page")) || 1));
+        const pageSize = 30;
+        const totalRow = await env.DB.prepare("SELECT COUNT(*) AS total FROM articles WHERE status = 'published'").first();
+        const totalPages = Math.max(1, Math.ceil((totalRow?.total || 0) / pageSize));
+        const safePage = Math.min(page, totalPages);
+        const rows = await env.DB.prepare(`
+          SELECT a.*, c.name AS category, c.slug AS category_slug
+          FROM articles a LEFT JOIN categories c ON a.category_id = c.id
+          WHERE a.status = 'published'
+          ORDER BY COALESCE(a.published_at, a.created_at) DESC
+          LIMIT ? OFFSET ?
+        `).bind(pageSize, (safePage - 1) * pageSize).all();
+        return await renderCategoryPage(request, env, { id: 0, name: "Última Hora", slug: "ultima-hora" }, rows.results || [], { page: safePage, totalPages, pageSize });
       }
 
       // Página indexável de categoria: /categoria/
@@ -1078,13 +1218,19 @@ export default {
       if (categoryMatch && request.method === "GET" && !["admin","api","sitemap.xml","robots.txt","news-sitemap.xml"].includes(categoryMatch[1])) {
         const category = await env.DB.prepare("SELECT id, name, slug FROM categories WHERE slug = ? LIMIT 1").bind(categoryMatch[1]).first();
         if (category) {
+          const page = Math.max(1, Math.min(10000, Number(url.searchParams.get("page")) || 1));
+          const pageSize = 12;
+          const totalRow = await env.DB.prepare("SELECT COUNT(*) AS total FROM articles WHERE status = 'published' AND category_id = ?").bind(category.id).first();
+          const totalPages = Math.max(1, Math.ceil((totalRow?.total || 0) / pageSize));
+          const safePage = Math.min(page, totalPages);
           const rows = await env.DB.prepare(`
             SELECT a.*, c.name AS category, c.slug AS category_slug
             FROM articles a LEFT JOIN categories c ON a.category_id = c.id
             WHERE a.status = 'published' AND a.category_id = ?
-            ORDER BY COALESCE(a.published_at, a.created_at) DESC LIMIT 200
-          `).bind(category.id).all();
-          return await renderCategoryPage(request, env, category, rows.results || []);
+            ORDER BY COALESCE(a.published_at, a.created_at) DESC
+            LIMIT ? OFFSET ?
+          `).bind(category.id, pageSize, (safePage - 1) * pageSize).all();
+          return await renderCategoryPage(request, env, category, rows.results || [], { page: safePage, totalPages, pageSize });
         }
       }
 
@@ -1167,39 +1313,32 @@ export default {
           }, 404);
         }
 
+        await ensureEditorialTables(env);
+        const extra = await env.DB.prepare("SELECT related_url FROM article_extras WHERE article_id = ?").bind(article.id).first();
         const relatedResult = await env.DB.prepare(`
-          SELECT
-            articles.id,
-            articles.title,
-            articles.slug,
-            articles.summary,
-            articles.image_url,
-            articles.author,
-            articles.published_at,
-            categories.name AS category,
-            categories.slug AS category_slug
-          FROM articles
-          LEFT JOIN categories
-            ON articles.category_id = categories.id
-          WHERE articles.status = 'published'
-            AND articles.id != ?
-          ORDER BY
-            CASE
-              WHEN ? IS NOT NULL
-                AND articles.category_id = ? THEN 0
-              ELSE 1
-            END,
-            COALESCE(articles.published_at, articles.created_at) DESC
+          SELECT articles.id, articles.title, articles.slug, articles.summary,
+                 articles.image_url, articles.author, articles.published_at,
+                 categories.name AS category, categories.slug AS category_slug
+          FROM articles LEFT JOIN categories ON articles.category_id = categories.id
+          WHERE articles.status = 'published' AND articles.id != ?
+          ORDER BY CASE WHEN ? IS NOT NULL AND articles.category_id = ? THEN 0 ELSE 1 END,
+                   COALESCE(articles.published_at, articles.created_at) DESC
           LIMIT 4
-        `).bind(
-          article.id,
-          article.category_id,
-          article.category_id
-        ).all();
+        `).bind(article.id, article.category_id, article.category_id).all();
+        const popular = await getPopularArticles(env, article.id);
+        let relatedTitle = "";
+        const linkedSlug = extra?.related_url?.match(/^https:\/\/www\.moznoticias\.com\/[^/]+\/([^/]+)\/$/)?.[1];
+        if (linkedSlug) {
+          const linked = await findPublishedArticle(env, linkedSlug);
+          relatedTitle = linked?.title || "";
+        }
 
         return json({
           ...article,
-          related: relatedResult.results || []
+          related_url: extra?.related_url || "",
+          related_title: relatedTitle,
+          related: relatedResult.results || [],
+          popular
         });
       }
 
