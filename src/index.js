@@ -469,7 +469,7 @@ async function renderCategoryPage(request, env, category, articles, pagination =
   const homeStart = html.indexOf('<div id="homeView">');
   const mainEnd = html.indexOf("</main>", homeStart);
   if (homeStart >= 0 && mainEnd > homeStart) {
-    const categoryMarkup = `<div id="homeView"><section><div class="section-title"><h1>${escapeHTML(category.name)}</h1><span>${pageSize} notícias por página</span></div><div class="news-grid">${cards || '<div class="empty">Ainda não existem notícias nesta categoria.</div>'}</div><div id="categoryPagination">${paginationMarkup}</div></section></div>`;
+    const categoryMarkup = `<div id="homeView"><section><div class="section-title"><h1>${escapeHTML(category.name)}</h1></div><div class="news-grid">${cards || '<div class="empty">Ainda não existem notícias nesta categoria.</div>'}</div><div id="categoryPagination">${paginationMarkup}</div></section></div>`;
     html = html.slice(0, homeStart) + categoryMarkup + html.slice(mainEnd);
   }
   html = injectSeo(html, {
