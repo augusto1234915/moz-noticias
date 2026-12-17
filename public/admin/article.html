@@ -412,8 +412,11 @@ async function loadArticle() {
   document.getElementById("meta_description").value =
     originalArticle.meta_description || "";
   document.getElementById("slug").value = originalArticle.slug || "";
-  document.getElementById("slug").readOnly = true;
-  document.getElementById("slugStatus").textContent = "O endereço publicado é permanente e não pode ser alterado.";
+  const slugLocked = Boolean(originalArticle.published_at) || originalArticle.status === "published";
+  document.getElementById("slug").readOnly = slugLocked;
+  document.getElementById("slugStatus").textContent = slugLocked
+    ? "O endereço publicado é permanente e não pode ser alterado."
+    : "Esta notícia ainda é rascunho; podes ajustar o slug antes da publicação.";
   updateSlugPreview();
 
   document.getElementById("pageTitle").textContent =
