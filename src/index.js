@@ -229,7 +229,7 @@ function escapeHTML(value) {
 
 function canonicalOrigin(origin) {
   const hostname = new URL(origin).hostname;
-  return hostname.endsWith(".workers.dev") ? origin : "https://www.moznoticias.com";
+  return "https://www.moznoticias.com";
 }
 
 function articlePermalink(article, origin) {
@@ -913,8 +913,8 @@ export default {
     const url = new URL(request.url);
 
     try {
-      // Domínio principal canónico: www.
-      if (url.hostname === "moznoticias.com" && request.method === "GET") {
+      // Domínio principal canónico: www.moznoticias.com; URLs de teste redireccionam para o domínio oficial.
+      if ((url.hostname === "moznoticias.com" || url.hostname.endsWith(".workers.dev")) && (request.method === "GET" || request.method === "HEAD")) {
         return Response.redirect(`https://www.moznoticias.com${url.pathname}${url.search}`, 301);
       }
 
@@ -927,7 +927,7 @@ export default {
           ORDER BY COALESCE(a.published_at, a.created_at) DESC
           LIMIT 50000
         `).all();
-        const origin = url.origin;
+        const origin = "https://www.moznoticias.com";
         const urls = [`<url><loc>${xmlEscape(origin + "/")}</loc></url>`,
           ...(rows.results || []).map(a => {
             const loc = `${origin}/${makeSlug(a.category_slug || "noticias")}/${makeSlug(a.slug)}/`;
@@ -949,12 +949,12 @@ export default {
             AND julianday(a.published_at) >= julianday('now', '-2 days')
           ORDER BY a.published_at DESC LIMIT 1000
         `).all();
-        const items = (rows.results || []).map(a => `<url><loc>${xmlEscape(`${url.origin}/${makeSlug(a.category_slug || "noticias")}/${makeSlug(a.slug)}/`)}</loc><news:news><news:publication><news:name>MOZ NOTÍCIAS</news:name><news:language>pt</news:language></news:publication><news:publication_date>${xmlEscape(new Date(a.published_at).toISOString())}</news:publication_date><news:title>${xmlEscape(a.title)}</news:title></news:news></url>`);
+        const items = (rows.results || []).map(a => `<url><loc>${xmlEscape(`https://www.moznoticias.com/${makeSlug(a.category_slug || "noticias")}/${makeSlug(a.slug)}/`)}</loc><news:news><news:publication><news:name>MOZ NOTÍCIAS</news:name><news:language>pt</news:language></news:publication><news:publication_date>${xmlEscape(new Date(a.published_at).toISOString())}</news:publication_date><news:title>${xmlEscape(a.title)}</news:title></news:news></url>`);
         return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">${items.join("")}</urlset>`, {headers:{"Content-Type":"application/xml; charset=utf-8","Cache-Control":"public, max-age=300"}});
       }
 
       if (url.pathname === "/robots.txt" && request.method === "GET") {
-        return new Response(`User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\nSitemap: ${url.origin}/sitemap.xml\nSitemap: ${url.origin}/news-sitemap.xml\n`, {headers:{"Content-Type":"text/plain; charset=utf-8"}});
+        return new Response(`User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\nSitemap: https://www.moznoticias.com/sitemap.xml\nSitemap: https://www.moznoticias.com/news-sitemap.xml\n`, {headers:{"Content-Type":"text/plain; charset=utf-8"}});
       }
 
       // Compatibilidade com endereços antigos do Blogger /AAAA/MM/slug.html.
