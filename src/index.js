@@ -877,8 +877,12 @@ export default {
           LIMIT 50000
         `).all();
         const origin = url.origin;
-        const urls = [`<url><loc>${origin}/</loc></url>`,
-          ...(rows.results || []).map(a => `<url><loc>${xmlEscape(`${origin}/${makeSlug(a.category_slug || "noticias")}/${makeSlug(a.slug)}/`)}</loc><lastmod>${xmlEscape((a.published_at || "").slice(0,10))}</lastmod></url>`)];
+        const urls = [`<url><loc>${xmlEscape(origin + "/")}</loc></url>`,
+          ...(rows.results || []).map(a => {
+            const loc = `${origin}/${makeSlug(a.category_slug || "noticias")}/${makeSlug(a.slug)}/`;
+            const lastmod = a.published_at ? `<lastmod>${xmlEscape(new Date(a.published_at).toISOString())}</lastmod>` : "";
+            return `<url><loc>${xmlEscape(loc)}</loc>${lastmod}</url>`;
+          })];
         const cats = await env.DB.prepare("SELECT slug FROM categories ORDER BY name").all();
         for (const c of cats.results || []) urls.push(`<url><loc>${xmlEscape(`${origin}/${makeSlug(c.slug)}/`)}</loc></url>`);
         return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join("")}</urlset>`, {headers:{"Content-Type":"application/xml; charset=utf-8","Cache-Control":"public, max-age=300"}});
@@ -889,7 +893,9 @@ export default {
         const rows = await env.DB.prepare(`
           SELECT a.title, a.slug, a.published_at, c.slug AS category_slug
           FROM articles a LEFT JOIN categories c ON a.category_id = c.id
-          WHERE a.status = 'published' AND a.published_at >= datetime('now','-2 days')
+          WHERE a.status = 'published'
+            AND a.published_at IS NOT NULL
+            AND julianday(a.published_at) >= julianday('now', '-2 days')
           ORDER BY a.published_at DESC LIMIT 1000
         `).all();
         const items = (rows.results || []).map(a => `<url><loc>${xmlEscape(`${url.origin}/${makeSlug(a.category_slug || "noticias")}/${makeSlug(a.slug)}/`)}</loc><news:news><news:publication><news:name>MOZ NOTÍCIAS</news:name><news:language>pt</news:language></news:publication><news:publication_date>${xmlEscape(new Date(a.published_at).toISOString())}</news:publication_date><news:title>${xmlEscape(a.title)}</news:title></news:news></url>`);
