@@ -390,7 +390,6 @@ async function renderArticlePage(request, env, article) {
   const date = article.published_at || new Date().toISOString();
   const canonicalBase = canonicalOrigin(origin);
 
-  await ensureEditorialTables(env);
   const extra = await env.DB.prepare("SELECT related_url FROM article_extras WHERE article_id = ?").bind(article.id).first();
   article.related_url = extra?.related_url || "";
   const relatedResult = await env.DB.prepare(`
