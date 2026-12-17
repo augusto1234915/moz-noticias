@@ -252,6 +252,24 @@ nav{
 .share-actions a,.share-actions button{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 13px;border:1px solid #d8e0ec;border-radius:8px;background:#f7f9fc;color:#18304f;text-decoration:none;font:600 12px Arial,sans-serif;cursor:pointer}
 .share-actions a:hover,.share-actions button:hover{background:#eaf1ff;border-color:#9bb8e8}
 #shareStatus{font-size:12px;color:var(--muted);margin:10px 0 0;min-height:16px}
+.article-layout{display:grid;grid-template-columns:minmax(0,1fr) 285px;gap:22px;align-items:start;max-width:1200px;margin:0 auto}
+.article-layout .article-page{max-width:none;min-width:0;margin:0}
+.popular-sidebar{background:#fff;border:1px solid var(--border);border-radius:12px;padding:20px;position:sticky;top:18px}
+.popular-sidebar h2{font-size:17px;color:var(--dark);margin:0 0 14px;border-bottom:2px solid var(--blue);padding-bottom:10px}
+.popular-sidebar ol{margin:0;padding-left:22px}
+.popular-sidebar li{padding:11px 0;border-bottom:1px solid var(--border);color:var(--blue)}
+.popular-sidebar li:last-child{border-bottom:0}
+.popular-sidebar li a{display:block;color:var(--dark);font-size:13px;font-weight:700;line-height:1.45}
+.popular-sidebar li small{display:block;color:var(--muted);font-size:11px;margin-top:5px}
+.popular-empty{font-size:12px;color:var(--muted)}
+.read-also{margin:25px 0;padding:16px 18px;border-left:4px solid var(--blue);background:#f2f6ff;border-radius:8px;font-size:14px;line-height:1.6}
+.read-also strong{display:block;color:var(--dark);margin-bottom:5px}
+.read-also a{color:var(--blue);font-weight:700}
+.latest-cta{margin:20px 0 5px;text-align:center}
+.latest-cta a{display:inline-block;padding:13px 20px;border-radius:8px;background:var(--blue);color:#fff;font-size:13px;font-weight:800}
+.pagination{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin:30px 0 10px}
+.pagination a{display:inline-flex;min-width:38px;height:38px;align-items:center;justify-content:center;padding:0 11px;border:1px solid var(--border);border-radius:7px;background:#fff;color:var(--blue);font-size:13px;font-weight:700}
+.pagination a.current{background:var(--blue);border-color:var(--blue);color:#fff}
 .author-profile{display:flex;gap:16px;align-items:flex-start;margin:34px 0 10px;padding:22px;border:1px solid var(--border);border-left:4px solid var(--blue);border-radius:12px;background:#f8faff}
 .author-avatar{width:54px;height:54px;flex:0 0 54px;border-radius:50%;display:grid;place-items:center;background:#e6efff;color:var(--blue);font-size:22px;font-weight:900}
 .author-profile h2{font-size:16px;color:var(--dark);margin:0 0 5px}
@@ -323,6 +341,11 @@ footer p{
   text-align:center;
   grid-column:1/-1;
 }
+@media(max-width:900px){
+  .article-layout{grid-template-columns:1fr}
+  .popular-sidebar{position:static}
+  .popular-sidebar ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px}
+}
 @media(max-width:800px){
   .news-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .news-image,.no-image{height:160px}
@@ -330,6 +353,9 @@ footer p{
   .article-page h1{font-size:26px}
 }
 @media(max-width:520px){
+  .article-layout{gap:14px}
+  .popular-sidebar{padding:16px}
+  .popular-sidebar ol{grid-template-columns:1fr}
   .topbar{font-size:10px}
   .header-inner{padding:15px}
   .logo{font-size:23px}
@@ -406,7 +432,7 @@ footer{margin-top:65px}
 
 <div class="breaking">
   <div class="breaking-inner">
-    <span class="breaking-label">ÚLTIMA HORA</span>
+    <a class="breaking-label" href="/ultima-hora/">ÚLTIMA HORA</a>
     <a id="breakingText" href="/" aria-label="Abrir notícia em destaque">Acompanhe as últimas actualizações no MOZ NOTÍCIAS.</a>
   </div>
 </div>
@@ -425,7 +451,7 @@ footer{margin-top:65px}
     <section id="latestSection">
       <div class="section-title">
         <h2>Últimas Notícias</h2>
-        <a href="/">VER TODAS</a>
+        <a href="/ultima-hora/">VER TODAS</a>
       </div>
       <div class="news-grid" id="latestNews">
         <div class="loading">A carregar notícias...</div>
@@ -722,6 +748,7 @@ async function loadArticle(slug){
     if(meta) meta.content = description;
 
     $("articleView").innerHTML = `
+      <div class="article-layout">
       <article class="article-page">
         <a href="/" class="back-link">← VOLTAR ÀS NOTÍCIAS</a>
         <span class="category">${escapeHTML(categoryName(article))}</span>
@@ -737,6 +764,7 @@ async function loadArticle(slug){
           ? `<div class="article-summary">${escapeHTML(article.summary)}</div>`
           : ""}
      <div class="article-body">${escapeHTML(article.content)}</div>
+        ${article.related_url ? `<div class="read-also"><strong>Leia também</strong><a href="${escapeHTML(article.related_url)}">${escapeHTML(article.related_title || "Leia esta outra publicação")}</a></div>` : ""}
         <section class="share-section" aria-label="Partilhar esta notícia">
           <h2>Partilhar esta notícia</h2>
           <div class="share-actions">
@@ -766,8 +794,14 @@ async function loadArticle(slug){
     <h2>Notícias Relacionadas</h2>
   </div>
   <div class="news-grid" id="relatedNews"></div>
+  <p class="latest-cta"><a href="/ultima-hora/">Ver notícias de última hora →</a></p>
 </section>
       </article>
+      <aside class="popular-sidebar">
+        <h2>Notícias populares</h2>
+        <ol id="popularNews"></ol>
+      </aside>
+      </div>
     `;
 
     const articleUrl=window.location.href;
@@ -803,6 +837,15 @@ async function loadArticle(slug){
       "Ainda não existem outras notícias disponíveis."
     );
 
+    const popular = Array.isArray(article.popular) ? article.popular.slice(0,5) : [];
+    $("popularNews").innerHTML = popular.length
+      ? popular.map(item => {
+          const category = item.category_slug || normalizeCategory(item.category) || "noticias";
+          const href = `/${encodeURIComponent(category)}/${encodeURIComponent(item.slug)}/`;
+          return `<li><a href="${href}">${escapeHTML(item.title)}</a><small>${Number(item.views || 0).toLocaleString("pt-MZ")} visualizações</small></li>`;
+        }).join("")
+      : '<li class="popular-empty">As notícias mais lidas aparecerão aqui.</li>';
+
   }catch(error){
     console.error(error);
     $("articleView").innerHTML = `
@@ -824,7 +867,7 @@ const categoryPath = pathParts.length === 1 ? pathParts[0] : null;
 
 if(articleSlug){
   loadArticle(articleSlug);
-}else if(categoryPath){
+}else if(categoryPath && !$("categoryPagination")){
   loadHome();
 }else{
   loadHome();
