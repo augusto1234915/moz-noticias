@@ -317,7 +317,7 @@ nav{box-shadow:0 5px 18px #10213b18}
 .breaking{margin-top:20px}
 .breaking-inner{border-radius:10px;box-shadow:0 5px 20px #10213b08;padding:11px 14px}
 .breaking-label{letter-spacing:.6px;padding:7px 11px}
-#breakingText{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#breakingText{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--dark);text-decoration:none}#breakingText:hover{color:var(--blue)}
 .container{margin-top:30px}
 .section-title{margin:34px 0 18px}
 .section-title h2{font-size:21px;letter-spacing:-.3px}
@@ -370,7 +370,7 @@ footer{margin-top:65px}
 <div class="breaking">
   <div class="breaking-inner">
     <span class="breaking-label">ÚLTIMA HORA</span>
-    <div id="breakingText">Acompanhe as últimas actualizações no MOZ NOTÍCIAS.</div>
+    <a id="breakingText" href="/" aria-label="Abrir notícia em destaque">Acompanhe as últimas actualizações no MOZ NOTÍCIAS.</a>
   </div>
 </div>
 
@@ -572,6 +572,7 @@ async function loadHome(){
         const item = tickerPool[tickerIndex % tickerPool.length];
         $("breakingText").textContent = item.title;
         $("breakingText").title = item.title;
+        $("breakingText").href = `/${encodeURIComponent(item.category_slug || normalizeCategory(item.category))}/${encodeURIComponent(item.slug)}/`;
         tickerIndex++;
       };
       showTicker();
