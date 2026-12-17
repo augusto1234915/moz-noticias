@@ -192,6 +192,9 @@ input:focus,textarea:focus,select:focus{outline:3px solid #0755c91a;border-color
 .image-preview{display:none;max-width:100%;max-height:320px;object-fit:contain;border-radius:10px;margin-top:14px;background:#e9eef6}
 .upload-note{font-size:12px;color:#61738b;line-height:1.6;margin-top:8px}
 #uploadStatus{font-size:13px;margin-top:8px;color:#0755c9}
+.character-counter{font-size:12px;color:#718096;text-align:right;margin-top:6px}
+.character-counter.near-limit{color:#b45309;font-weight:700}
+.character-counter.over-limit{color:#c62828;font-weight:700}
 @media(max-width:650px){main{margin:22px auto 40px}.card{padding:18px}}
 </style>
 </head>
@@ -224,6 +227,7 @@ input:focus,textarea:focus,select:focus{outline:3px solid #0755c91a;border-color
           maxlength="250"
           required
           placeholder="Escreva o título da notícia">
+        <div class="character-counter" id="titleCounter" aria-live="polite">0 / 250 caracteres · recomendado: até 70</div>
       </div>
 
       <div class="field">
@@ -234,10 +238,12 @@ input:focus,textarea:focus,select:focus{outline:3px solid #0755c91a;border-color
       </div>
 
       <div class="field">
-        <label for="summary">Resumo</label>
+        <label for="summary">Subtítulo / resumo</label>
         <textarea
           id="summary"
+          maxlength="300"
           placeholder="Breve descrição da notícia"></textarea>
+        <div class="character-counter" id="summaryCounter" aria-live="polite">0 / 300 caracteres · recomendado: 150–160</div>
       </div>
 
       <div class="field">
@@ -251,9 +257,16 @@ input:focus,textarea:focus,select:focus{outline:3px solid #0755c91a;border-color
           id="content"
           required
           placeholder="Escreva o conteúdo completo da notícia"></textarea>
+        <div class="character-counter" id="contentCounter" aria-live="polite">0 caracteres escritos</div>
         <div class="help">
           Separe os parágrafos com linhas em branco.
         </div>
+      </div>
+
+      <div class="field">
+        <label for="related_url">Leia também — link de outra publicação</label>
+        <input type="url" id="related_url" placeholder="https://www.moznoticias.com/categoria/nome-da-noticia/">
+        <div class="help">Opcional. O link será apresentado no final do artigo como “Leia também”. Usa o endereço de outra notícia publicada no MOZ NOTÍCIAS.</div>
       </div>
 
       <div class="field">
@@ -420,6 +433,11 @@ async function loadArticle() {
   document.getElementById("content").value =
     originalArticle.content || "";
 
+  document.getElementById("related_url").value =
+    originalArticle.related_url || "";
+
+  updateCharacterCounters();
+
   document.getElementById("author").value =
     originalArticle.author || "Redacção MOZ NOTÍCIAS";
 
@@ -453,6 +471,27 @@ async function loadArticle() {
 
   saveButton.textContent = "Guardar alterações";
 }
+
+function updateCharacterCounters() {
+  const title = document.getElementById("title");
+  const summary = document.getElementById("summary");
+  const content = document.getElementById("content");
+  const update = (id, value, max, note = "") => {
+    const node = document.getElementById(id);
+    node.textContent = max
+      ? `${value.length} / ${max} caracteres${note}`
+      : `${value.length.toLocaleString("pt-MZ")} caracteres escritos`;
+    node.classList.toggle("near-limit", Boolean(max) && value.length >= max * 0.85 && value.length <= max);
+    node.classList.toggle("over-limit", Boolean(max) && value.length >= max);
+  };
+  update("titleCounter", title.value, 250, " · recomendado: até 70");
+  update("summaryCounter", summary.value, 300, " · recomendado: 150–160");
+  update("contentCounter", content.value, 0);
+}
+
+["title", "summary", "content"].forEach(id => {
+  document.getElementById(id).addEventListener("input", updateCharacterCounters);
+});
 
 function slugify(value) {
   return String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
@@ -538,6 +577,7 @@ async function uploadSelectedImage() {
 }
 
 async function initialize() {
+  updateCharacterCounters();
   try {
     await checkSession();
     await loadCategories();
@@ -569,6 +609,7 @@ form.addEventListener("submit", async event => {
     slug: document.getElementById("slug").value.trim() || slugify(document.getElementById("title").value),
     summary: document.getElementById("summary").value.trim(),
     content: document.getElementById("content").value.trim(),
+    related_url: document.getElementById("related_url").value.trim(),
     author: document.getElementById("author").value.trim() || "Redacção MOZ NOTÍCIAS",
     image_url: uploadedImageUrl,
     category_id: document.getElementById("category_id").value || null,
@@ -585,6 +626,9 @@ form.addEventListener("submit", async event => {
 
     if (!data.title || !data.content) {
       throw new Error("O título e o conteúdo são obrigatórios.");
+    }
+    if (data.title.length > 250 || data.summary.length > 300) {
+      throw new Error("Verifica os limites de caracteres do título e do subtítulo.");
     }
 
     if (data.image_url) {
