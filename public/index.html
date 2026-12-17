@@ -246,6 +246,12 @@ nav{
   white-space:pre-wrap;
   overflow-wrap:anywhere;
 }
+.share-section{margin:28px 0 10px;padding:18px;border:1px solid var(--border);border-radius:12px;background:#fff}
+.share-section h2{font-size:16px;color:var(--dark);margin:0 0 13px}
+.share-actions{display:flex;flex-wrap:wrap;gap:9px}
+.share-actions a,.share-actions button{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 13px;border:1px solid #d8e0ec;border-radius:8px;background:#f7f9fc;color:#18304f;text-decoration:none;font:600 12px Arial,sans-serif;cursor:pointer}
+.share-actions a:hover,.share-actions button:hover{background:#eaf1ff;border-color:#9bb8e8}
+#shareStatus{font-size:12px;color:var(--muted);margin:10px 0 0;min-height:16px}
 .author-profile{display:flex;gap:16px;align-items:flex-start;margin:34px 0 10px;padding:22px;border:1px solid var(--border);border-left:4px solid var(--blue);border-radius:12px;background:#f8faff}
 .author-avatar{width:54px;height:54px;flex:0 0 54px;border-radius:50%;display:grid;place-items:center;background:#e6efff;color:var(--blue);font-size:22px;font-weight:900}
 .author-profile h2{font-size:16px;color:var(--dark);margin:0 0 5px}
@@ -564,6 +570,48 @@ function showCards(element, articles, message){
   element.innerHTML = articles.map(card).join("");
 }
 
+
+// Faixa Última Hora: carrega notícias publicadas em qualquer página do portal
+// e alterna títulos aleatórios com ligação directa para cada notícia.
+async function initializeBreakingTicker(){
+  const ticker = $("breakingText");
+  if(!ticker) return;
+  try{
+    const response = await fetch("/api/articles",{cache:"no-store"});
+    if(!response.ok) throw new Error("Não foi possível carregar a faixa de notícias");
+    const articles = await response.json();
+    const pool = Array.isArray(articles)
+      ? articles.filter(item => item && item.title && item.slug)
+      : [];
+    if(!pool.length){
+      ticker.textContent = "Acompanhe as últimas actualizações no MOZ NOTÍCIAS.";
+      ticker.href = "/";
+      return;
+    }
+    // Embaralhamento Fisher-Yates para uma ordem aleatória sem enviesamento.
+    for(let i=pool.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [pool[i],pool[j]]=[pool[j],pool[i]];
+    }
+    let index=0;
+    const showNext=()=>{
+      const item=pool[index % pool.length];
+      const category= item.category_slug || normalizeCategory(item.category) || "noticias";
+      ticker.textContent=item.title;
+      ticker.title=item.title;
+      ticker.href=`/${encodeURIComponent(category)}/${encodeURIComponent(item.slug)}/`;
+      index++;
+    };
+    showNext();
+    if(window.breakingTickerTimer) clearInterval(window.breakingTickerTimer);
+    window.breakingTickerTimer=setInterval(showNext,6500);
+  }catch(error){
+    console.error("Última hora:",error);
+    ticker.textContent="Acompanhe as últimas actualizações no MOZ NOTÍCIAS.";
+    ticker.href="/";
+  }
+}
+
 async function loadHome(){
   try{
     const response = await fetch("/api/articles", {
@@ -639,21 +687,6 @@ async function loadHome(){
       "Ainda não existem oportunidades publicadas.");
 
 
-    if(articles.length){
-      const tickerPool = articles.slice().sort(() => Math.random() - 0.5).slice(0, Math.min(8, articles.length));
-      let tickerIndex = 0;
-      const showTicker = () => {
-        const item = tickerPool[tickerIndex % tickerPool.length];
-        $("breakingText").textContent = item.title;
-        $("breakingText").title = item.title;
-        $("breakingText").href = `/${encodeURIComponent(item.category_slug || normalizeCategory(item.category))}/${encodeURIComponent(item.slug)}/`;
-        tickerIndex++;
-      };
-      showTicker();
-      if(window.breakingTickerTimer) clearInterval(window.breakingTickerTimer);
-      window.breakingTickerTimer = setInterval(showTicker, 6500);
-    }
-
   }catch(error){
     console.error(error);
     $("latestNews").innerHTML =
@@ -704,6 +737,21 @@ async function loadArticle(slug){
           ? `<div class="article-summary">${escapeHTML(article.summary)}</div>`
           : ""}
      <div class="article-body">${escapeHTML(article.content)}</div>
+        <section class="share-section" aria-label="Partilhar esta notícia">
+          <h2>Partilhar esta notícia</h2>
+          <div class="share-actions">
+            <a id="shareWhatsApp" href="#" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+            <a id="shareFacebook" href="#" target="_blank" rel="noopener noreferrer">Facebook</a>
+            <a id="shareX" href="#" target="_blank" rel="noopener noreferrer">X</a>
+            <a id="shareTelegram" href="#" target="_blank" rel="noopener noreferrer">Telegram</a>
+            <a id="shareLinkedIn" href="#" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+            <a id="sharePinterest" href="#" target="_blank" rel="noopener noreferrer">Pinterest</a>
+            <a id="shareEmail" href="#">Email</a>
+            <button type="button" id="shareNative">Partilhar</button>
+            <button type="button" id="copyArticleLink">Copiar ligação</button>
+          </div>
+          <p id="shareStatus" role="status" aria-live="polite"></p>
+        </section>
         <section class="author-profile" aria-label="Perfil jornalístico do autor">
           <div class="author-avatar" aria-hidden="true">M</div>
           <div>
@@ -722,6 +770,33 @@ async function loadArticle(slug){
       </article>
     `;
 
+    const articleUrl=window.location.href;
+    const encodedUrl=encodeURIComponent(articleUrl);
+    const encodedTitle=encodeURIComponent(article.title);
+    $("shareWhatsApp").href=`https://wa.me/?text=${encodedTitle}%20${encodedUrl}`;
+    $("shareFacebook").href=`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`;
+    $("shareX").href=`https://twitter.com/intent/tweet?url=${encodedUrl}&text=${encodedTitle}`;
+    $("shareTelegram").href=`https://t.me/share/url?url=${encodedUrl}&text=${encodedTitle}`;
+    $("shareLinkedIn").href=`https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`;
+    $("sharePinterest").href=`https://pinterest.com/pin/create/button/?url=${encodedUrl}&description=${encodedTitle}`;
+    $("shareEmail").href=`mailto:?subject=${encodedTitle}&body=${encodedUrl}`;
+    $("shareNative").addEventListener("click",async()=>{
+      if(navigator.share){
+        try{await navigator.share({title:article.title,text:article.summary||article.title,url:articleUrl});}
+        catch(error){if(error.name!=="AbortError") $("shareStatus").textContent="Não foi possível abrir a partilha neste dispositivo.";}
+      }else{
+        $("shareStatus").textContent="Escolhe uma rede social ou utiliza Copiar ligação.";
+      }
+    });
+    $("copyArticleLink").addEventListener("click",async()=>{
+      try{
+        await navigator.clipboard.writeText(articleUrl);
+        $("shareStatus").textContent="Ligação copiada. Já podes partilhar.";
+      }catch(error){
+        $("shareStatus").textContent="Não foi possível copiar automaticamente. Copia o endereço do navegador.";
+      }
+    });
+
     showCards(
       $("relatedNews"),
       Array.isArray(article.related) ? article.related : [],
@@ -739,6 +814,8 @@ async function loadArticle(slug){
     `;
   }
 }
+
+initializeBreakingTicker();
 
 const pathParts = location.pathname.split("/").filter(Boolean);
 const legacyParams = new URLSearchParams(location.search);
