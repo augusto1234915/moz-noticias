@@ -305,6 +305,36 @@ footer p{
   .article-page h1{font-size:24px}
   .article-body{font-size:16px}
 }
+
+/* Identidade visual editorial */
+body{background:#f2f5fa}
+.topbar{padding-left:max(18px,calc((100% - 1200px)/2));padding-right:max(18px,calc((100% - 1200px)/2));background:#0b1930}
+.header-inner{padding-top:22px;padding-bottom:22px}
+.logo{font-size:30px;letter-spacing:-1.4px}
+.tagline{font-size:12px;letter-spacing:.2px}
+nav{box-shadow:0 5px 18px #10213b18}
+.nav-inner a{transition:background .18s}
+.breaking{margin-top:20px}
+.breaking-inner{border-radius:10px;box-shadow:0 5px 20px #10213b08;padding:11px 14px}
+.breaking-label{letter-spacing:.6px;padding:7px 11px}
+#breakingText{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.container{margin-top:30px}
+.section-title{margin:34px 0 18px}
+.section-title h2{font-size:21px;letter-spacing:-.3px}
+.news-grid{gap:20px}
+.news-card{border-radius:12px;box-shadow:0 3px 14px #10213b08}
+.news-card:hover{transform:translateY(-4px);box-shadow:0 12px 28px #10213b16}
+.news-image,.no-image{height:205px}
+.news-content{padding:18px}
+.news-content h3{font-size:18px;line-height:1.38;letter-spacing:-.2px}
+.category{letter-spacing:.35px}
+.article-page{border-radius:14px;box-shadow:0 8px 30px #10213b0a;padding:38px}
+.article-page h1{letter-spacing:-.8px}
+.article-cover{display:block;max-height:560px;object-fit:contain;background:#f0f3f8}
+.article-body{font-size:18px;line-height:1.95}
+footer{margin-top:65px}
+@media(max-width:800px){.news-image,.no-image{height:180px}.article-page{padding:25px}}
+@media(max-width:520px){.logo{font-size:25px}.header-inner{padding:17px 15px}.news-image,.no-image{height:220px}.news-content{padding:16px}.article-page{padding:19px}.article-body{font-size:16px;line-height:1.85}}
 </style>
 </head>
 
@@ -534,8 +564,19 @@ async function loadHome(){
     showCards($("jobsNews"), jobs.slice(0,6),
       "Ainda não existem oportunidades publicadas.");
 
+
     if(articles.length){
-      $("breakingText").textContent = articles[0].title;
+      const tickerPool = articles.slice().sort(() => Math.random() - 0.5).slice(0, Math.min(8, articles.length));
+      let tickerIndex = 0;
+      const showTicker = () => {
+        const item = tickerPool[tickerIndex % tickerPool.length];
+        $("breakingText").textContent = item.title;
+        $("breakingText").title = item.title;
+        tickerIndex++;
+      };
+      showTicker();
+      if(window.breakingTickerTimer) clearInterval(window.breakingTickerTimer);
+      window.breakingTickerTimer = setInterval(showTicker, 6500);
     }
 
   }catch(error){
