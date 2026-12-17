@@ -1138,11 +1138,20 @@ export default {
         }, 404);
       }
 
-      // Entrada explícita do painel: resolver /admin/ para o ficheiro index.
-      if ((url.pathname === "/admin" || url.pathname === "/admin/") && (request.method === "GET" || request.method === "HEAD")) {
-        const adminIndexUrl = new URL("/admin/index.html", "https://www.moznoticias.com");
-        const adminIndexRequest = new Request(adminIndexUrl.toString(), request);
-        return await env.ASSETS.fetch(adminIndexRequest);
+      // Servir explicitamente todas as páginas do painel administrativo.
+      const adminPages = {
+        "/admin": "/admin/index.html",
+        "/admin/": "/admin/index.html",
+        "/admin/index.html": "/admin/index.html",
+        "/admin/articles.html": "/admin/articles.html",
+        "/admin/article.html": "/admin/article.html",
+        "/admin/categories.html": "/admin/categories.html"
+      };
+      const adminAssetPath = adminPages[url.pathname];
+      if (adminAssetPath && (request.method === "GET" || request.method === "HEAD")) {
+        const adminAssetUrl = new URL(adminAssetPath + url.search, "https://www.moznoticias.com");
+        const adminAssetRequest = new Request(adminAssetUrl.toString(), request);
+        return await env.ASSETS.fetch(adminAssetRequest);
       }
 
       if (url.pathname === "/" && request.method === "GET") {
