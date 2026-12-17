@@ -1040,6 +1040,23 @@ export default {
         return json(result.results || []);
       }
 
+      // Páginas institucionais públicas do MOZ NOTÍCIAS.
+      const publicPages = {
+        "/sobre-nos": "/sobre-nos.html",
+        "/sobre-nos/": "/sobre-nos.html",
+        "/contactos": "/contactos.html",
+        "/contactos/": "/contactos.html",
+        "/politica-de-privacidade": "/politica-de-privacidade.html",
+        "/politica-de-privacidade/": "/politica-de-privacidade.html",
+        "/politica-editorial": "/politica-editorial.html",
+        "/politica-editorial/": "/politica-editorial.html"
+      };
+      const publicAssetPath = publicPages[url.pathname];
+      if (publicAssetPath && (request.method === "GET" || request.method === "HEAD")) {
+        const publicAssetUrl = new URL(publicAssetPath, request.url);
+        return await env.ASSETS.fetch(new Request(publicAssetUrl.toString(), request));
+      }
+
       // Permalink novo: /categoria/slug/
       const permalinkMatch = url.pathname.match(/^\/([a-z0-9-]+)\/([a-z0-9-]+)\/?$/i);
       if (permalinkMatch && request.method === "GET" && !["api", "admin"].includes(permalinkMatch[1])) {
@@ -1199,22 +1216,7 @@ export default {
         }, 404);
       }
 
-      // Páginas institucionais públicas do MOZ NOTÍCIAS.
-      const publicPages = {
-        "/sobre-nos": "/sobre-nos.html",
-        "/sobre-nos/": "/sobre-nos.html",
-        "/contactos": "/contactos.html",
-        "/contactos/": "/contactos.html",
-        "/politica-de-privacidade": "/politica-de-privacidade.html",
-        "/politica-de-privacidade/": "/politica-de-privacidade.html",
-        "/politica-editorial": "/politica-editorial.html",
-        "/politica-editorial/": "/politica-editorial.html"
-      };
-      const publicAssetPath = publicPages[url.pathname];
-      if (publicAssetPath && (request.method === "GET" || request.method === "HEAD")) {
-        const publicAssetUrl = new URL(publicAssetPath, "https://www.moznoticias.com");
-        return await env.ASSETS.fetch(new Request(publicAssetUrl.toString(), request));
-      }
+
 
       // Servir as páginas do painel sem provocar redireccionamento entre
       // /admin/ e /admin/index.html (o modo HTML dos Assets pode normalizar index.html).
