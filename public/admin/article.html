@@ -368,6 +368,7 @@ async function loadCategories() {
     const option = document.createElement("option");
     option.value = category.id;
     option.textContent = category.name;
+    option.dataset.slug = category.slug || "";
     select.appendChild(option);
   });
 }
@@ -436,7 +437,7 @@ function updateSlugPreview() {
   const categorySelect = document.getElementById("category_id");
   const selected = categorySelect.options[categorySelect.selectedIndex];
   const categorySlug = selected && selected.value
-    ? slugify(selected.textContent)
+    ? (selected.dataset.slug || slugify(selected.textContent))
     : "categoria";
   const slug = slugify(document.getElementById("slug").value || document.getElementById("title").value);
   document.getElementById("slugPreview").textContent =
