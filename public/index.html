@@ -479,7 +479,8 @@ async function loadHome(){
       throw new Error("Resposta inválida do servidor");
     }
 
-    const category = new URLSearchParams(location.search).get("categoria");
+    const pathCategory = location.pathname.split("/").filter(Boolean)[0];
+    const category = new URLSearchParams(location.search).get("categoria") || pathCategory;
 
     if(category){
       const normalizedFilter = normalizeCategory(category);
