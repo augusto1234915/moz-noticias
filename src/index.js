@@ -1143,7 +1143,7 @@ export default {
         let html = await response.text();
         html = injectSeo(html, {
           title: "MOZ NOTÍCIAS | Informação de Moçambique e do Mundo",
-          description: "Acompanhe as últimas notícias de Moçambique e do mundo: política, economia, sociedade, desporto, emprego, educação, saúde e tecnologia.",
+          description: "Acompanhe as últimas notícias de Moçambique e do mundo: política, economia, sociedade, desporto, emprego e actualidade.",
           canonical: canonicalOrigin(url.origin) + "/",
           jsonLd: { "@context": "https://schema.org", "@type": "NewsMediaOrganization", name: "MOZ NOTÍCIAS", url: canonicalOrigin(url.origin) + "/", inLanguage: "pt-MZ" }
         });
