@@ -1,176 +1,148 @@
-
 <!DOCTYPE html>
-<html lang="pt">
+<html lang="pt-MZ">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Gestão de Notícias | MOZ NOTÍCIAS</title>
-  <style>
-    *{box-sizing:border-box}
-    body{margin:0;font-family:Arial,sans-serif;background:#f3f6fb;color:#17243a}
-    header{background:#123b70;color:white;padding:20px}
-    header h2{margin:0}
-    main{max-width:1100px;margin:30px auto;padding:0 16px}
-    .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-    button,.btn{border:0;border-radius:6px;padding:11px 16px;background:#1769d2;color:white;cursor:pointer;text-decoration:none;font-weight:bold}
-    button:disabled{opacity:.5;cursor:not-allowed}
-    .secondary{background:#64748b}
-    .danger{background:#c62828}
-    .table-wrap{background:white;margin-top:20px;border-radius:10px;overflow-x:auto;box-shadow:0 2px 10px #0000000d}
-    table{width:100%;border-collapse:collapse;min-width:700px}
-    th,td{text-align:left;padding:14px;border-bottom:1px solid #e8edf4}
-    th{background:#edf3fa}
-    .status{padding:5px 9px;border-radius:20px;font-size:12px;background:#fff1cc;color:#805800}
-    .published{background:#d9f5e5;color:#17663b}
-    .actions{display:flex;gap:7px;flex-wrap:wrap}
-    .message{padding:15px;background:white;border-radius:8px;margin-top:15px}
-    @media(max-width:600px){main{margin:18px auto}.top h1{font-size:22px}}
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Gestão editorial | MOZ NOTÍCIAS</title>
+<style>
+:root{--navy:#10213b;--blue:#0755c9;--bg:#f3f6fb;--muted:#718096;--line:#e5eaf2;--white:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--navy);font-family:Arial,Helvetica,sans-serif}
+.layout{display:flex;min-height:100vh}.sidebar{width:245px;background:var(--navy);color:#fff;padding:25px 16px;flex-shrink:0}
+.brand{font-size:22px;font-weight:800;margin:5px 8px 36px}.brand span{color:#54a2ff}
+.section-label{font-size:10px;letter-spacing:1px;color:#8295b4;font-weight:bold;margin:24px 10px 9px}
+nav a{display:flex;gap:12px;align-items:center;color:#cbd5e1;text-decoration:none;padding:12px;border-radius:8px;font-size:14px;margin:4px 0}
+nav a:hover,nav a.active{background:var(--blue);color:#fff}
+.main{flex:1;min-width:0}.topbar{background:#fff;border-bottom:1px solid var(--line);padding:17px 30px;display:flex;align-items:center;justify-content:space-between;gap:15px}
+.topbar strong{font-size:14px}.topbar a{color:var(--blue);text-decoration:none;font-size:13px;font-weight:bold}
+.content{max-width:1400px;margin:auto;padding:30px}
+.heading{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;margin-bottom:22px}
+h1{font-size:26px;margin:0 0 7px}.sub{color:var(--muted);font-size:14px}
+.btn,button{border:0;border-radius:7px;background:var(--blue);color:white;padding:11px 15px;text-decoration:none;font-weight:bold;cursor:pointer;font-size:13px}
+.btn.secondary,button.secondary{background:#64748b}.btn.danger,button.danger{background:#b42318}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin-bottom:20px}
+.stat,.panel{background:#fff;border:1px solid var(--line);border-radius:11px}
+.stat{padding:18px}.stat-label{color:var(--muted);font-size:12px}.stat-value{font-size:25px;font-weight:800;margin-top:8px}
+.panel{overflow:hidden}.toolbar{display:grid;grid-template-columns:minmax(180px,1fr) 190px 190px auto;gap:10px;padding:17px;border-bottom:1px solid var(--line)}
+input,select{width:100%;border:1px solid #d7dfeb;border-radius:7px;padding:11px 12px;background:#fff;color:var(--navy);font-size:13px;min-width:0}
+.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:760px}
+th,td{text-align:left;padding:14px 16px;border-bottom:1px solid #edf0f5;font-size:13px;vertical-align:middle}
+th{background:#f8faff;color:#52627a;font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+td.title{font-weight:bold;max-width:360px}.muted{color:var(--muted)}
+.pill{display:inline-block;padding:5px 9px;border-radius:20px;font-size:11px;background:#fff1cc;color:#805800}
+.pill.published{background:#d9f5e5;color:#17663b}.actions{display:flex;gap:7px;flex-wrap:wrap}.actions a{color:var(--blue);font-weight:bold;text-decoration:none}
+#message{padding:16px;color:var(--muted);font-size:13px}.empty{padding:32px;text-align:center;color:var(--muted)}
+@media(max-width:850px){.sidebar{width:68px;padding:20px 7px}.brand{font-size:0;text-align:center;margin:5px 0 28px}.brand span{font-size:21px}.section-label{font-size:0;margin:20px 0}nav a{justify-content:center;font-size:0;padding:13px 5px}nav a span{font-size:18px}.content{padding:20px 13px}.topbar{padding:15px}.toolbar{grid-template-columns:1fr 1fr}.toolbar input{grid-column:1/-1}}
+@media(max-width:520px){.stats{grid-template-columns:1fr}.toolbar{grid-template-columns:1fr}.toolbar input{grid-column:auto}.heading .btn{width:100%;text-align:center}}
+</style>
 </head>
 <body>
-<header>
-  <h2>MOZ NOTÍCIAS — Administração</h2>
-</header>
-
-<main>
-  <div class="top">
-    <h1>Gestão de Notícias</h1>
-    <div>
-      <a class="btn secondary" href="/admin/">Painel</a>
-      <a class="btn" href="/admin/article.html">+ Nova notícia</a>
-    </div>
+<div class="layout">
+<aside class="sidebar">
+ <div class="brand">MOZ <span>NOTÍCIAS</span></div>
+ <div class="section-label">PRINCIPAL</div>
+ <nav>
+  <a href="/admin/"><span>▦</span> Painel</a>
+  <a class="active" href="/admin/articles.html"><span>▤</span> Notícias</a>
+  <a href="/admin/article.html"><span>＋</span> Nova notícia</a>
+ </nav>
+ <div class="section-label">PORTAL</div>
+ <nav><a href="/" target="_blank" rel="noopener"><span>↗</span> Ver portal</a></nav>
+</aside>
+<main class="main">
+ <header class="topbar"><strong>MOZ NOTÍCIAS · Gestão editorial</strong><a href="/admin/">Voltar ao painel</a></header>
+ <section class="content">
+  <div class="heading">
+   <div><h1>Notícias</h1><div class="sub">Todas as publicações e rascunhos guardados na base de dados do portal.</div></div>
+   <a class="btn" href="/admin/article.html">＋ Nova notícia</a>
   </div>
-
-  <div id="message" class="message">A carregar notícias...</div>
-
-  <div class="table-wrap">
+  <div class="stats">
+   <div class="stat"><div class="stat-label">Total de notícias</div><div class="stat-value" id="totalCount">—</div></div>
+   <div class="stat"><div class="stat-label">Publicadas</div><div class="stat-value" id="publishedCount">—</div></div>
+   <div class="stat"><div class="stat-label">Rascunhos</div><div class="stat-value" id="draftCount">—</div></div>
+  </div>
+  <div class="panel">
+   <div class="toolbar">
+    <input id="search" type="search" placeholder="Pesquisar por título, resumo ou autor..." aria-label="Pesquisar notícias">
+    <select id="categoryFilter" aria-label="Filtrar por categoria"><option value="">Todas as categorias</option></select>
+    <select id="statusFilter" aria-label="Filtrar por estado"><option value="">Todos os estados</option><option value="published">Publicadas</option><option value="draft">Rascunhos</option></select>
+    <button class="secondary" id="refreshButton" type="button">Actualizar</button>
+   </div>
+   <div id="message">A carregar notícias...</div>
+   <div class="table-wrap">
     <table>
-      <thead>
-        <tr>
-          <th>Título</th>
-          <th>Categoria</th>
-          <th>Estado</th>
-          <th>Data</th>
-          <th>Acções</th>
-        </tr>
-      </thead>
-      <tbody id="articlesList"></tbody>
+     <thead><tr><th>Título</th><th>Categoria</th><th>Autor</th><th>Estado</th><th>Data</th><th>Acções</th></tr></thead>
+     <tbody id="articlesList"></tbody>
     </table>
+   </div>
   </div>
+ </section>
 </main>
-
+</div>
 <script>
-const message = document.getElementById("message");
-const list = document.getElementById("articlesList");
-
-async function verificarSessao(){
-  try{
-    const response = await fetch("/api/admin/me", {
-      credentials:"same-origin",
-      cache:"no-store"
-    });
-
-    if(!response.ok){
-      window.location.href="/admin/";
-      return false;
-    }
-    return true;
-  }catch(error){
-    message.textContent="Não foi possível verificar a sessão.";
-    return false;
-  }
+const message=document.getElementById("message");
+const list=document.getElementById("articlesList");
+const search=document.getElementById("search");
+const categoryFilter=document.getElementById("categoryFilter");
+const statusFilter=document.getElementById("statusFilter");
+let allArticles=[];
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function date(v){if(!v)return "—";const d=new Date(String(v).includes("T")?v:String(v).replace(" ","T")+"Z");return Number.isNaN(d.getTime())?"—":d.toLocaleString("pt-MZ",{dateStyle:"short",timeStyle:"short"});}
+async function checkSession(){
+ const r=await fetch("/api/admin/me",{credentials:"same-origin",cache:"no-store"});
+ if(!r.ok){location.href="/admin/";return false;}return true;
 }
-
-function escapar(value){
-  return String(value ?? "").replace(/[&<>"']/g, char => ({
-    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
-  })[char]);
+async function load(){
+ message.textContent="A carregar notícias...";
+ try{
+  if(!await checkSession())return;
+  const [ar,cr]=await Promise.all([
+   fetch("/api/admin/articles",{credentials:"same-origin",cache:"no-store"}),
+   fetch("/api/admin/categories",{credentials:"same-origin",cache:"no-store"})
+  ]);
+  if(ar.status===401||ar.status===403){location.href="/admin/";return;}
+  if(!ar.ok||!cr.ok)throw new Error("Não foi possível carregar os dados do painel.");
+  const [articles,categories]=await Promise.all([ar.json(),cr.json()]);
+  if(!Array.isArray(articles)||!Array.isArray(categories))throw new Error("O servidor devolveu dados num formato inesperado.");
+  allArticles=articles;
+  const selected=categoryFilter.value;
+  categoryFilter.innerHTML='<option value="">Todas as categorias</option>'+categories.map(c=>'<option value="'+esc(c.name)+'">'+esc(c.name)+'</option>').join("");
+  categoryFilter.value=selected;
+  document.getElementById("totalCount").textContent=articles.length;
+  document.getElementById("publishedCount").textContent=articles.filter(a=>a.status==="published").length;
+  document.getElementById("draftCount").textContent=articles.filter(a=>a.status!=="published").length;
+  render();
+ }catch(e){message.textContent=e.message;list.innerHTML="";}
 }
-
-function formatarData(data){
-  if(!data) return "—";
-  const date = new Date(data.replace(" ","T")+"Z");
-  return isNaN(date) ? escapar(data) : date.toLocaleDateString("pt-MZ");
+function render(){
+ const term=search.value.trim().toLocaleLowerCase("pt");
+ const cat=categoryFilter.value,status=statusFilter.value;
+ const filtered=allArticles.filter(a=>{
+  const hay=[a.title,a.summary,a.author,a.category].join(" ").toLocaleLowerCase("pt");
+  return (!term||hay.includes(term))&&(!cat||a.category===cat)&&(!status||a.status===status);
+ });
+ message.textContent=filtered.length+" de "+allArticles.length+" notícia(s).";
+ list.innerHTML=filtered.map(a=>{
+  const pub=a.status==="published";
+  return '<tr><td class="title">'+esc(a.title)+'</td><td>'+esc(a.category||"Sem categoria")+'</td><td>'+esc(a.author||"Redacção MOZ NOTÍCIAS")+'</td><td><span class="pill '+(pub?"published":"")+'">'+(pub?"Publicada":"Rascunho")+'</span></td><td>'+esc(date(a.published_at||a.created_at))+'</td><td><div class="actions"><a href="/admin/article.html?id='+encodeURIComponent(a.id)+'">Editar</a>'+(pub&&a.slug?'<a target="_blank" rel="noopener" href="/'+encodeURIComponent(a.category_slug||"noticias")+'/'+encodeURIComponent(a.slug)+'/">Ver</a>':"")+'<a href="#" onclick="deleteArticle('+Number(a.id)+');return false" style="color:#b42318">Eliminar</a></div></td></tr>';
+ }).join("");
+ if(!filtered.length)list.innerHTML='<tr><td colspan="6" class="empty">Nenhuma notícia corresponde aos filtros seleccionados.</td></tr>';
 }
-
-async function carregarNoticias(){
-  if(!await verificarSessao()) return;
-
-  try{
-    const response = await fetch("/api/admin/articles", {
-      credentials:"same-origin",
-      cache:"no-store"
-    });
-
-    if(response.status===401){
-      window.location.href="/admin/";
-      return;
-    }
-
-    if(!response.ok) throw new Error("Erro ao consultar as notícias.");
-
-    const articles = await response.json();
-
-    if(!Array.isArray(articles)){
-      throw new Error("Formato de resposta inesperado do servidor.");
-    }
-
-    message.textContent = articles.length
-      ? articles.length+" notícia(s) encontrada(s)."
-      : "Ainda não existem notícias.";
-
-    list.innerHTML = articles.map(article => {
-      const publicado = article.status === "published";
-      return `
-        <tr>
-          <td>${escapar(article.title)}</td>
-          <td>${escapar(article.category || "Sem categoria")}</td>
-          <td><span class="status ${publicado ? "published" : ""}">
-            ${publicado ? "Publicado" : "Rascunho"}
-          </span></td>
-          <td>${formatarData(article.created_at)}</td>
-          <td>
-            <div class="actions">
-              <button class="secondary" onclick="editar(${Number(article.id)})">Editar</button>
-              <button class="danger" onclick="eliminar(${Number(article.id)})">Eliminar</button>
-            </div>
-          </td>
-        </tr>`;
-    }).join("");
-
-  }catch(error){
-    message.textContent = error.message;
-  }
+async function deleteArticle(id){
+ if(!confirm("Tens a certeza de que pretendes eliminar esta notícia? Esta acção não pode ser desfeita."))return;
+ try{
+  const r=await fetch("/api/admin/articles/"+encodeURIComponent(id),{method:"DELETE",credentials:"same-origin"});
+  const data=await r.json().catch(()=>({}));
+  if(r.status===401||r.status===403){location.href="/admin/";return;}
+  if(!r.ok)throw new Error(data.error||"Não foi possível eliminar a notícia.");
+  await load();
+ }catch(e){alert(e.message);}
 }
-
-function editar(id){
-  window.location.href="/admin/article.html?id="+encodeURIComponent(id);
-}
-
-async function eliminar(id){
-  if(!confirm("Tens a certeza de que pretendes eliminar esta notícia?")) return;
-
-  try{
-    const response = await fetch("/api/admin/articles/"+id, {
-      method:"DELETE",
-      credentials:"same-origin"
-    });
-
-    const result = await response.json().catch(()=>({}));
-
-    if(!response.ok){
-      throw new Error(result.error || "Não foi possível eliminar a notícia.");
-    }
-
-    message.textContent="Notícia eliminada com sucesso.";
-    carregarNoticias();
-
-  }catch(error){
-    alert(error.message);
-  }
-}
-
-carregarNoticias();
+search.addEventListener("input",render);
+categoryFilter.addEventListener("change",render);
+statusFilter.addEventListener("change",render);
+document.getElementById("refreshButton").addEventListener("click",load);
+load();
 </script>
 </body>
 </html>
