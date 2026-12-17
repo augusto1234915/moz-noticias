@@ -921,7 +921,7 @@ export default {
       }
 
       // API pública de categorias: tratar antes das rotas de permalinks.
-      if (url.pathname === "/api/categories" && request.method === "GET") {
+      if ((/^\/api\/categories\/?$/).test(url.pathname) && request.method === "GET") {
         const result = await env.DB.prepare(
           "SELECT id, name, slug FROM categories ORDER BY name"
         ).all();
@@ -1071,7 +1071,7 @@ export default {
         });
       }
 
-      if (url.pathname === "/api/categories" && request.method === "GET") {
+      if ((/^\/api\/categories\/?$/).test(url.pathname) && request.method === "GET") {
         const result = await env.DB.prepare(
           "SELECT id, name, slug FROM categories ORDER BY name"
         ).all();
