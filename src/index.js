@@ -285,6 +285,15 @@ function normalizeRelatedArticleUrl(value) {
   }
 }
 
+async function relatedArticleIsPublished(env, relatedUrl, excludeId = 0) {
+  if (!relatedUrl) return true;
+  const slug = relatedUrl.match(/^https:\/\/www\.moznoticias\.com\/[^/]+\/([^/]+)\/$/)?.[1];
+  if (!slug) return false;
+  const row = await env.DB.prepare("SELECT id FROM articles WHERE slug = ? AND status = 'published' AND id != ? LIMIT 1")
+    .bind(slug, excludeId).first();
+  return Boolean(row);
+}
+
 function isLikelyHumanRequest(request) {
   const ua = request.headers.get("User-Agent") || "";
   return !/(bot|crawler|spider|slurp|preview|facebookexternalhit|whatsapp|telegram|headless)/i.test(ua);
@@ -436,7 +445,7 @@ async function renderArticlePage(request, env, article) {
     description, canonical, image: article.image_url, type: "article",
     jsonLd
   });
-  return htmlResponse(html);
+  return htmlResponse(html, 200, { "Cache-Control": "no-store" });
 }
 
 async function renderCategoryPage(request, env, category, articles, pagination = {}) {
@@ -773,6 +782,7 @@ async function adminRouter(request, env, url) {
     const categoryId = Number(data.category_id) || null;
 
     if (relatedUrl === null) return json({ success: false, error: "O link Leia também deve ser uma publicação do MOZ NOTÍCIAS, no formato https://www.moznoticias.com/categoria/noticia/." }, 400);
+    if (relatedUrl && !(await relatedArticleIsPublished(env, relatedUrl))) return json({ success: false, error: "A notícia indicada em Leia também não foi encontrada ou ainda não está publicada." }, 400);
 
     if (!title || title.length > 250 || summary.length > 300 || !content) {
       return json({
@@ -870,6 +880,7 @@ async function adminRouter(request, env, url) {
     const categoryId = Number(data.category_id) || null;
 
     if (relatedUrl === null) return json({ success: false, error: "O link Leia também deve ser uma publicação do MOZ NOTÍCIAS, no formato https://www.moznoticias.com/categoria/noticia/." }, 400);
+    if (relatedUrl && !(await relatedArticleIsPublished(env, relatedUrl))) return json({ success: false, error: "A notícia indicada em Leia também não foi encontrada ou ainda não está publicada." }, 400);
 
     if (!title || title.length > 250 || summary.length > 300 || !content) {
       return json({
@@ -895,6 +906,8 @@ async function adminRouter(request, env, url) {
         error: "Notícia não encontrada."
       }, 404);
     }
+
+    if (relatedUrl && !(await relatedArticleIsPublished(env, relatedUrl, id))) return json({ success: false, error: "A notícia indicada em Leia também não foi encontrada, ainda não está publicada ou é a própria notícia." }, 400);
 
     if (!(await validateCategory(env, categoryId))) {
       return json({
@@ -968,6 +981,8 @@ async function adminRouter(request, env, url) {
   // Apagar notícia
   if (articleMatch && method === "DELETE") {
     const id = Number(articleMatch[1]);
+    await env.DB.prepare("DELETE FROM article_extras WHERE article_id = ?").bind(id).run();
+    await env.DB.prepare("DELETE FROM article_stats WHERE article_id = ?").bind(id).run();
 
     const result = await env.DB.prepare(
       "DELETE FROM articles WHERE id = ?"
