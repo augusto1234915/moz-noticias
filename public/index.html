@@ -327,13 +327,16 @@ footer p{
 <nav>
   <div class="nav-inner">
     <a href="/">INÍCIO</a>
-    <a href="/?categoria=nacional">NACIONAL</a>
-    <a href="/?categoria=politica">POLÍTICA</a>
-    <a href="/?categoria=economia">ECONOMIA</a>
-    <a href="/?categoria=desporto">DESPORTO</a>
-    <a href="/?categoria=emprego">EMPREGO</a>
-    <a href="/?categoria=sociedade">SOCIEDADE</a>
-    <a href="/?categoria=mundo">MUNDO</a>
+    <a href="/nacional/">NACIONAL</a>
+    <a href="/politica/">POLÍTICA</a>
+    <a href="/economia/">ECONOMIA</a>
+    <a href="/desporto/">DESPORTO</a>
+    <a href="/emprego/">EMPREGO</a>
+    <a href="/sociedade/">SOCIEDADE</a>
+    <a href="/mundo/">MUNDO</a>
+    <a href="/educacao/">EDUCAÇÃO</a>
+    <a href="/tecnologia/">TECNOLOGIA</a>
+    <a href="/saude/">SAÚDE</a>
   </div>
 </nav>
 
@@ -362,7 +365,7 @@ footer p{
     <section id="sportsSection">
       <div class="section-title">
         <h2>Desporto</h2>
-        <a href="/?categoria=desporto">VER MAIS</a>
+        <a href="/desporto/">VER MAIS</a>
       </div>
       <div class="news-grid" id="sportsNews">
         <div class="loading">A carregar...</div>
@@ -372,7 +375,7 @@ footer p{
     <section id="jobsSection">
       <div class="section-title">
         <h2>Emprego e Oportunidades</h2>
-        <a href="/?categoria=emprego">VER MAIS</a>
+        <a href="/emprego/">VER MAIS</a>
       </div>
       <div class="news-grid" id="jobsNews">
         <div class="loading">A carregar...</div>
@@ -442,7 +445,7 @@ function card(article){
 
   return `
     <article class="news-card">
-      <a href="/?artigo=${encodeURIComponent(article.slug)}">
+      <a href="/${encodeURIComponent(article.category_slug || normalizeCategory(article.category))}/${encodeURIComponent(article.slug)}/">
         ${image}
         <div class="news-content">
           <span class="category">${escapeHTML(categoryName(article))}</span>
@@ -479,7 +482,8 @@ async function loadHome(){
       throw new Error("Resposta inválida do servidor");
     }
 
-    const category = new URLSearchParams(location.search).get("categoria");
+    const pathCategory = location.pathname.split("/").filter(Boolean)[0];
+    const category = new URLSearchParams(location.search).get("categoria") || pathCategory;
 
     if(category){
       const normalizedFilter = normalizeCategory(category);
@@ -609,11 +613,15 @@ async function loadArticle(slug){
   }
 }
 
-const params = new URLSearchParams(location.search);
-const articleSlug = params.get("artigo");
+const pathParts = location.pathname.split("/").filter(Boolean);
+const legacyParams = new URLSearchParams(location.search);
+const articleSlug = legacyParams.get("artigo") || (pathParts.length === 2 ? pathParts[1] : null);
+const categoryPath = pathParts.length === 1 ? pathParts[0] : null;
 
 if(articleSlug){
   loadArticle(articleSlug);
+}else if(categoryPath){
+  loadHome();
 }else{
   loadHome();
 }

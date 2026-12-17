@@ -211,6 +211,13 @@ button:disabled {
       </div>
 
       <div class="field">
+        <label for="slug">Slug / endereço permanente</label>
+        <input type="text" id="slug" maxlength="140" placeholder="titulo-da-noticia">
+        <div class="help" id="slugPreview">O endereço será apresentado depois de escolher a categoria.</div>
+        <div class="help" id="slugStatus" aria-live="polite">O slug é gerado automaticamente a partir do título.</div>
+      </div>
+
+      <div class="field">
         <label for="summary">Resumo</label>
         <textarea
           id="summary"
@@ -294,6 +301,7 @@ button:disabled {
 
 <script>
 const API = "/api/admin";
+const SITE_ORIGIN = window.location.origin;
 const params = new URLSearchParams(window.location.search);
 const articleId = params.get("id");
 
@@ -360,6 +368,7 @@ async function loadCategories() {
     const option = document.createElement("option");
     option.value = category.id;
     option.textContent = category.name;
+    option.dataset.slug = category.slug || "";
     select.appendChild(option);
   });
 }
@@ -402,6 +411,13 @@ async function loadArticle() {
 
   document.getElementById("meta_description").value =
     originalArticle.meta_description || "";
+  document.getElementById("slug").value = originalArticle.slug || "";
+  const slugLocked = Boolean(originalArticle.published_at) || originalArticle.status === "published";
+  document.getElementById("slug").readOnly = slugLocked;
+  document.getElementById("slugStatus").textContent = slugLocked
+    ? "O endereço publicado é permanente e não pode ser alterado."
+    : "Esta notícia ainda é rascunho; podes ajustar o slug antes da publicação.";
+  updateSlugPreview();
 
   document.getElementById("pageTitle").textContent =
     "Editar notícia";
@@ -412,10 +428,60 @@ async function loadArticle() {
   saveButton.textContent = "Guardar alterações";
 }
 
+function slugify(value) {
+  return String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+    .toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 140);
+}
+
+let slugManuallyEdited = false;
+let slugCheckTimer = null;
+
+function updateSlugPreview() {
+  const categorySelect = document.getElementById("category_id");
+  const selected = categorySelect.options[categorySelect.selectedIndex];
+  const categorySlug = selected && selected.value
+    ? (selected.dataset.slug || slugify(selected.textContent))
+    : "noticias";
+  const slug = slugify(document.getElementById("slug").value || document.getElementById("title").value);
+  document.getElementById("slugPreview").textContent =
+    slug ? `${SITE_ORIGIN}/${categorySlug}/${slug}/` : "O endereço será apresentado depois de escrever o título.";
+}
+
+async function checkSlugAvailability() {
+  const slug = slugify(document.getElementById("slug").value || document.getElementById("title").value);
+  const status = document.getElementById("slugStatus");
+  if (!slug) { status.textContent = "Escreve um título ou slug."; return; }
+  try {
+    const exclude = articleId ? "&exclude_id=" + encodeURIComponent(articleId) : "";
+    const result = await apiRequest(API + "/slug-check?slug=" + encodeURIComponent(slug) + exclude);
+    status.textContent = result.available ? "✓ Este slug está disponível." : "⚠ Este slug já está em utilização.";
+    status.style.color = result.available ? "#12834b" : "#c62828";
+  } catch (error) {
+    status.textContent = "Não foi possível verificar o slug agora.";
+  }
+}
+
+document.getElementById("title").addEventListener("input", () => {
+  if (!slugManuallyEdited && !articleId) document.getElementById("slug").value = slugify(document.getElementById("title").value);
+  updateSlugPreview();
+  clearTimeout(slugCheckTimer);
+  slugCheckTimer = setTimeout(checkSlugAvailability, 350);
+});
+document.getElementById("slug").addEventListener("input", () => {
+  slugManuallyEdited = true;
+  const field = document.getElementById("slug");
+  field.value = slugify(field.value);
+  updateSlugPreview();
+  clearTimeout(slugCheckTimer);
+  slugCheckTimer = setTimeout(checkSlugAvailability, 350);
+});
+document.getElementById("category_id").addEventListener("change", updateSlugPreview);
+
 async function initialize() {
   try {
     await checkSession();
     await loadCategories();
+    updateSlugPreview();
 
     if (articleId) {
       await loadArticle();
@@ -438,6 +504,7 @@ form.addEventListener("submit", async event => {
 
   const data = {
     title: document.getElementById("title").value.trim(),
+    slug: document.getElementById("slug").value.trim() || slugify(document.getElementById("title").value),
     summary: document.getElementById("summary").value.trim(),
     content: document.getElementById("content").value.trim(),
     image_url: document.getElementById("image_url").value.trim(),
@@ -465,6 +532,11 @@ form.addEventListener("submit", async event => {
     const url = editing
       ? API + "/articles/" + encodeURIComponent(articleId)
       : API + "/articles";
+
+    if (!editing) {
+      const check = await apiRequest(API + "/slug-check?slug=" + encodeURIComponent(data.slug));
+      if (!check.available) throw new Error("Este slug já está em utilização. Escolhe outro.");
+    }
 
     await apiRequest(url, {
       method: editing ? "PUT" : "POST",

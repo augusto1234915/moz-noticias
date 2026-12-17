@@ -221,6 +221,160 @@ function makeSlug(value) {
     .slice(0, 140);
 }
 
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[char]);
+}
+
+function canonicalOrigin(origin) {
+  const hostname = new URL(origin).hostname;
+  return hostname.endsWith(".workers.dev") ? origin : "https://www.moznoticias.com";
+}
+
+function articlePermalink(article, origin) {
+  const category = makeSlug(article.category_slug || article.category || "noticias");
+  return `${canonicalOrigin(origin)}/${category}/${makeSlug(article.slug)}/`;
+}
+
+function categoryPermalink(category, origin) {
+  return `${canonicalOrigin(origin)}/${makeSlug(category.slug)}/`;
+}
+
+function xmlEscape(value) {
+  return String(value ?? "").replace(/[<>&'"]/g, (char) => ({
+    "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;"
+  })[char]);
+}
+
+function htmlResponse(html, status = 200, headers = {}) {
+  return new Response(html, {
+    status,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "public, max-age=60, s-maxage=300",
+      ...headers
+    }
+  });
+}
+
+async function siteTemplate(request, env) {
+  const assetUrl = new URL("/", request.url);
+  return env.ASSETS.fetch(new Request(assetUrl, request));
+}
+
+function injectSeo(html, { title, description, canonical, image, type = "website", jsonLd = null }) {
+  const tags = [
+    `<link rel="canonical" href="${escapeHTML(canonical)}">`,
+    `<meta property="og:type" content="${escapeHTML(type)}">`,
+    `<meta property="og:site_name" content="MOZ NOTÍCIAS">`,
+    `<meta property="og:title" content="${escapeHTML(title)}">`,
+    `<meta property="og:description" content="${escapeHTML(description)}">`,
+    `<meta property="og:url" content="${escapeHTML(canonical)}">`,
+    image ? `<meta property="og:image" content="${escapeHTML(image)}">` : "",
+    `<meta name="twitter:card" content="${image ? "summary_large_image" : "summary"}">`,
+    `<meta name="twitter:title" content="${escapeHTML(title)}">`,
+    `<meta name="twitter:description" content="${escapeHTML(description)}">`,
+    image ? `<meta name="twitter:image" content="${escapeHTML(image)}">` : "",
+    jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, "\\u003c")}</script>` : ""
+  ].filter(Boolean).join("\n");
+  const descriptionTag = `<meta name="description" content="${escapeHTML(description)}">`;
+  html = html.replace(/<meta name="description"[^>]*>/i, descriptionTag);
+  return html.replace("</head>", `${tags}\n</head>`)
+    .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHTML(title)}</title>`);
+}
+
+function renderArticleMarkup(article, canonical) {
+  const categoryUrl = `/${makeSlug(article.category_slug || "noticias")}/`;
+  const date = article.published_at || new Date().toISOString();
+  return `<div id="articleView">
+    <article class="article-page">
+      <nav aria-label="Breadcrumb"><a href="/">Início</a> › <a href="${categoryUrl}">${escapeHTML(article.category || "Notícias")}</a> › <span>${escapeHTML(article.title)}</span></nav>
+      <span class="category">${escapeHTML(article.category || "Notícias")}</span>
+      <h1>${escapeHTML(article.title)}</h1>
+      <div class="article-info">Por ${escapeHTML(article.author || "Redacção MOZ NOTÍCIAS")} · <time datetime="${escapeHTML(date)}">${escapeHTML(date.slice(0,10))}</time></div>
+      ${article.image_url ? `<img class="article-cover" src="${escapeHTML(article.image_url)}" alt="${escapeHTML(article.title)}">` : ""}
+      ${article.summary ? `<div class="article-summary">${escapeHTML(article.summary)}</div>` : ""}
+      <div class="article-body">${escapeHTML(article.content).replace(/\n/g, "<br>")}</div>
+      <p><a class="back-link" href="${categoryUrl}">Mais notícias de ${escapeHTML(article.category || "Notícias")}</a></p>
+    </article>
+  </div>`;
+}
+
+async function findPublishedArticle(env, slug) {
+  return env.DB.prepare(`
+    SELECT a.*, c.name AS category, c.slug AS category_slug
+    FROM articles a LEFT JOIN categories c ON a.category_id = c.id
+    WHERE a.slug = ? AND a.status = 'published' LIMIT 1
+  `).bind(slug).first();
+}
+
+async function renderArticlePage(request, env, article) {
+  const origin = new URL(request.url).origin;
+  const canonical = articlePermalink(article, origin);
+  const description = article.meta_description || article.summary || article.title;
+  const date = article.published_at || new Date().toISOString();
+  const canonicalBase = canonicalOrigin(origin);
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "NewsArticle",
+        headline: article.title,
+        description,
+        image: article.image_url ? [article.image_url] : undefined,
+        datePublished: date,
+        dateModified: article.updated_at || date,
+        author: { "@type": "Organization", name: article.author || "Redacção MOZ NOTÍCIAS" },
+        publisher: { "@type": "Organization", name: "MOZ NOTÍCIAS" },
+        mainEntityOfPage: { "@type": "WebPage", "@id": canonical }
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Início", item: canonicalBase + "/" },
+          { "@type": "ListItem", position: 2, name: article.category || "Notícias", item: canonicalBase + "/" + makeSlug(article.category_slug || "noticias") + "/" },
+          { "@type": "ListItem", position: 3, name: article.title, item: canonical }
+        ]
+      }
+    ]
+  };
+  const response = await siteTemplate(request, env);
+  let html = await response.text();
+  html = html.replace('<div id="articleView" hidden></div>', renderArticleMarkup(article, canonical))
+    .replace('<div id="homeView">', '<div id="homeView" hidden>');
+  html = injectSeo(html, {
+    title: `${article.meta_title || article.title} | MOZ NOTÍCIAS`,
+    description, canonical, image: article.image_url, type: "article",
+    jsonLd
+  });
+  return htmlResponse(html);
+}
+
+async function renderCategoryPage(request, env, category, articles) {
+  const origin = new URL(request.url).origin;
+  const canonical = categoryPermalink(category, origin);
+  const response = await siteTemplate(request, env);
+  let html = await response.text();
+  const cards = articles.map((article) => {
+    const href = articlePermalink(article, origin);
+    return `<article class="news-card"><a href="${href}">${article.image_url ? `<img class="news-image" src="${escapeHTML(article.image_url)}" alt="${escapeHTML(article.title)}" loading="lazy">` : ""}<div class="news-content"><span class="category">${escapeHTML(category.name)}</span><h3>${escapeHTML(article.title)}</h3><p>${escapeHTML(article.summary || "")}</p></div></a></article>`;
+  }).join("");
+  const homeStart = html.indexOf('<div id="homeView">');
+  const mainEnd = html.indexOf("</main>", homeStart);
+  if (homeStart >= 0 && mainEnd > homeStart) {
+    const categoryMarkup = `<div id="homeView"><section><div class="section-title"><h1>${escapeHTML(category.name)}</h1></div><div class="news-grid">${cards || '<div class="empty">Ainda não existem notícias nesta categoria.</div>'}</div></section></div>`;
+    html = html.slice(0, homeStart) + categoryMarkup + html.slice(mainEnd);
+  }
+  html = injectSeo(html, {
+    title: `${category.name} | MOZ NOTÍCIAS`,
+    description: `Últimas notícias de ${category.name} em Moçambique e no mundo.`,
+    canonical,
+    jsonLd: { "@context": "https://schema.org", "@type": "CollectionPage", name: category.name, url: canonical }
+  });
+  return htmlResponse(html);
+}
+
 async function validateCategory(env, categoryId) {
   if (categoryId === null) return true;
 
@@ -468,6 +622,17 @@ async function adminRouter(request, env, url) {
     return json(result.results);
   }
 
+  // Verificar disponibilidade de slug antes de guardar.
+  if (path === "/api/admin/slug-check" && method === "GET") {
+    const slug = makeSlug(url.searchParams.get("slug"));
+    const excludeId = Number(url.searchParams.get("exclude_id")) || 0;
+    if (!slug) return json({ available: false, error: "Indica um slug válido." }, 400);
+    const existing = await env.DB.prepare(
+      "SELECT id FROM articles WHERE slug = ? AND id != ? LIMIT 1"
+    ).bind(slug, excludeId).first();
+    return json({ available: !existing, slug });
+  }
+
   // Criar notícia
   if (path === "/api/admin/articles" && method === "POST") {
     const data = await bodyJson(request);
@@ -513,7 +678,14 @@ async function adminRouter(request, env, url) {
       }, 400);
     }
 
-    const slug = `${baseSlug}-${Date.now().toString(36)}`;
+    let slug = baseSlug;
+    let suffix = 2;
+    while (await env.DB.prepare("SELECT id FROM articles WHERE slug = ? LIMIT 1").bind(slug).first()) {
+      slug = `${baseSlug}-${suffix++}`;
+      if (suffix > 1000) {
+        return json({ success: false, error: "Não foi possível gerar um endereço único." }, 409);
+      }
+    }
 
     const publishedAt = status === "published"
       ? new Date().toISOString()
@@ -578,7 +750,7 @@ async function adminRouter(request, env, url) {
     }
 
     const existing = await env.DB.prepare(
-      "SELECT id, slug, published_at FROM articles WHERE id = ?"
+      "SELECT id, slug, published_at, status FROM articles WHERE id = ?"
     ).bind(id).first();
 
     if (!existing) {
@@ -595,12 +767,22 @@ async function adminRouter(request, env, url) {
       }, 400);
     }
 
-    // Preservar sempre o endereço original da notícia.
-    const slug = existing.slug;
+    // O slug pode ser alterado enquanto a notícia nunca foi publicada.
+    // Depois da primeira publicação, o endereço fica permanente.
+    const wasPublished = Boolean(existing.published_at) || existing.status === "published";
+    let slug = existing.slug;
+    if (!wasPublished) {
+      slug = makeSlug(data.slug || title);
+      if (!slug) return json({ success: false, error: "Slug inválido." }, 400);
+      const duplicate = await env.DB.prepare(
+        "SELECT id FROM articles WHERE slug = ? AND id != ? LIMIT 1"
+      ).bind(slug, id).first();
+      if (duplicate) return json({ success: false, error: "Este slug já está em utilização. Escolhe outro." }, 409);
+    }
 
     const publishedAt = status === "published"
       ? (existing.published_at || new Date().toISOString())
-      : null;
+      : existing.published_at;
 
     await env.DB.prepare(`
       UPDATE articles SET
@@ -680,6 +862,92 @@ export default {
     const url = new URL(request.url);
 
     try {
+      // Domínio principal canónico: www.
+      if (url.hostname === "moznoticias.com" && request.method === "GET") {
+        return Response.redirect(`https://www.moznoticias.com${url.pathname}${url.search}`, 301);
+      }
+
+      // Sitemap XML principal.
+      if (url.pathname === "/sitemap.xml" && request.method === "GET") {
+        const rows = await env.DB.prepare(`
+          SELECT a.slug, a.published_at, c.slug AS category_slug
+          FROM articles a LEFT JOIN categories c ON a.category_id = c.id
+          WHERE a.status = 'published'
+          ORDER BY COALESCE(a.published_at, a.created_at) DESC
+          LIMIT 50000
+        `).all();
+        const origin = url.origin;
+        const urls = [`<url><loc>${xmlEscape(origin + "/")}</loc></url>`,
+          ...(rows.results || []).map(a => {
+            const loc = `${origin}/${makeSlug(a.category_slug || "noticias")}/${makeSlug(a.slug)}/`;
+            const lastmod = a.published_at ? `<lastmod>${xmlEscape(new Date(a.published_at).toISOString())}</lastmod>` : "";
+            return `<url><loc>${xmlEscape(loc)}</loc>${lastmod}</url>`;
+          })];
+        const cats = await env.DB.prepare("SELECT slug FROM categories ORDER BY name").all();
+        for (const c of cats.results || []) urls.push(`<url><loc>${xmlEscape(`${origin}/${makeSlug(c.slug)}/`)}</loc></url>`);
+        return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join("")}</urlset>`, {headers:{"Content-Type":"application/xml; charset=utf-8","Cache-Control":"public, max-age=300"}});
+      }
+
+      // Google News sitemap: notícias publicadas nas últimas 48 horas.
+      if (url.pathname === "/news-sitemap.xml" && request.method === "GET") {
+        const rows = await env.DB.prepare(`
+          SELECT a.title, a.slug, a.published_at, c.slug AS category_slug
+          FROM articles a LEFT JOIN categories c ON a.category_id = c.id
+          WHERE a.status = 'published'
+            AND a.published_at IS NOT NULL
+            AND julianday(a.published_at) >= julianday('now', '-2 days')
+          ORDER BY a.published_at DESC LIMIT 1000
+        `).all();
+        const items = (rows.results || []).map(a => `<url><loc>${xmlEscape(`${url.origin}/${makeSlug(a.category_slug || "noticias")}/${makeSlug(a.slug)}/`)}</loc><news:news><news:publication><news:name>MOZ NOTÍCIAS</news:name><news:language>pt</news:language></news:publication><news:publication_date>${xmlEscape(new Date(a.published_at).toISOString())}</news:publication_date><news:title>${xmlEscape(a.title)}</news:title></news:news></url>`);
+        return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">${items.join("")}</urlset>`, {headers:{"Content-Type":"application/xml; charset=utf-8","Cache-Control":"public, max-age=300"}});
+      }
+
+      if (url.pathname === "/robots.txt" && request.method === "GET") {
+        return new Response(`User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\nSitemap: ${url.origin}/sitemap.xml\nSitemap: ${url.origin}/news-sitemap.xml\n`, {headers:{"Content-Type":"text/plain; charset=utf-8"}});
+      }
+
+      // Compatibilidade com endereços antigos do Blogger /AAAA/MM/slug.html.
+      const bloggerPath = url.pathname.match(/^\/(\d{4})\/(\d{2})\/([a-z0-9-]+)\.html$/i);
+      if (bloggerPath && request.method === "GET") {
+        const legacyArticle = await findPublishedArticle(env, bloggerPath[3]);
+        if (legacyArticle) return Response.redirect(articlePermalink(legacyArticle, url.origin), 301);
+      }
+
+      // Compatibilidade com links antigos do frontend /?artigo=slug.
+      const oldArticleSlug = url.searchParams.get("artigo");
+      if (url.pathname === "/" && oldArticleSlug) {
+        const oldArticle = await findPublishedArticle(env, oldArticleSlug);
+        if (oldArticle) return Response.redirect(articlePermalink(oldArticle, url.origin), 301);
+      }
+
+      // Permalink novo: /categoria/slug/
+      const permalinkMatch = url.pathname.match(/^\/([a-z0-9-]+)\/([a-z0-9-]+)\/?$/i);
+      if (permalinkMatch && request.method === "GET") {
+        const [, categorySlug, articleSlug] = permalinkMatch;
+        const article = await findPublishedArticle(env, articleSlug);
+        if (!article) return htmlResponse("<!doctype html><html lang='pt'><meta charset='utf-8'><title>Notícia não encontrada | MOZ NOTÍCIAS</title><h1>Notícia não encontrada</h1><p>Esta publicação não está disponível.</p><a href='/'>Voltar ao início</a></html>", 404);
+        const correctUrl = articlePermalink(article, url.origin);
+        if (url.pathname.replace(/\/$/, "") !== new URL(correctUrl).pathname.replace(/\/$/, "")) {
+          return Response.redirect(correctUrl, 301);
+        }
+        return await renderArticlePage(request, env, article);
+      }
+
+      // Página indexável de categoria: /categoria/
+      const categoryMatch = url.pathname.match(/^\/([a-z0-9-]+)\/?$/i);
+      if (categoryMatch && request.method === "GET" && !["admin","api","sitemap.xml","robots.txt","news-sitemap.xml"].includes(categoryMatch[1])) {
+        const category = await env.DB.prepare("SELECT id, name, slug FROM categories WHERE slug = ? LIMIT 1").bind(categoryMatch[1]).first();
+        if (category) {
+          const rows = await env.DB.prepare(`
+            SELECT a.*, c.name AS category, c.slug AS category_slug
+            FROM articles a LEFT JOIN categories c ON a.category_id = c.id
+            WHERE a.status = 'published' AND a.category_id = ?
+            ORDER BY COALESCE(a.published_at, a.created_at) DESC LIMIT 200
+          `).bind(category.id).all();
+          return await renderCategoryPage(request, env, category, rows.results || []);
+        }
+      }
+
       if (url.pathname.startsWith("/api/admin/")) {
         return await adminRouter(request, env, url);
       }
@@ -811,7 +1079,23 @@ export default {
         }, 404);
       }
 
-      return env.ASSETS.fetch(request);
+      if (url.pathname === "/" && request.method === "GET") {
+        const response = await env.ASSETS.fetch(request);
+        let html = await response.text();
+        html = injectSeo(html, {
+          title: "MOZ NOTÍCIAS | Informação de Moçambique e do Mundo",
+          description: "Acompanhe as últimas notícias de Moçambique e do mundo: política, economia, sociedade, desporto, emprego, educação, saúde e tecnologia.",
+          canonical: canonicalOrigin(url.origin) + "/",
+          jsonLd: { "@context": "https://schema.org", "@type": "NewsMediaOrganization", name: "MOZ NOTÍCIAS", url: canonicalOrigin(url.origin) + "/", inLanguage: "pt-MZ" }
+        });
+        return htmlResponse(html, response.status);
+      }
+
+      const assetResponse = await env.ASSETS.fetch(request);
+      if (!assetResponse.ok && request.method === "GET") {
+        return htmlResponse("<!doctype html><html lang='pt-MZ'><head><meta charset='utf-8'><meta name='robots' content='noindex,follow'><title>Página não encontrada | MOZ NOTÍCIAS</title></head><body><main><h1>Página não encontrada</h1><p>O endereço que procuras não está disponível.</p><a href='/'>Voltar ao início</a></main></body></html>", 404);
+      }
+      return assetResponse;
 
     } catch (error) {
       console.error("ERRO MOZ NOTÍCIAS:", error);
