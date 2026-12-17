@@ -868,8 +868,8 @@ async function adminRouter(request, env, url) {
     return json({ success: true, id: result.meta.last_row_id, name, slug }, 201);
   }
 
-  const categoryAdminMatch = path.match(/^\/api\/admin\/categories\/(\d+)$/);
-  if (categoryAdminMatch && method === "PUT") {
+  const categoryAdminMatch = path.startsWith("/api/admin/categories/") ? [path, path.slice("/api/admin/categories/".length)] : null;
+  if (categoryAdminMatch && categoryAdminMatch[1] && Number.isInteger(Number(categoryAdminMatch[1])) && method === "PUT") {
     const id = Number(categoryAdminMatch[1]);
     const data = await bodyJson(request);
     const name = String(data?.name || "").trim();
@@ -887,7 +887,7 @@ async function adminRouter(request, env, url) {
     return json({ success: true, id, name, slug });
   }
 
-  if (categoryAdminMatch && method === "DELETE") {
+  if (categoryAdminMatch && categoryAdminMatch[1] && Number.isInteger(Number(categoryAdminMatch[1])) && method === "DELETE") {
     const id = Number(categoryAdminMatch[1]);
     const existing = await env.DB.prepare("SELECT id, name FROM categories WHERE id = ?").bind(id).first();
     if (!existing) return json({ success: false, error: "Categoria não encontrada." }, 404);
