@@ -1235,8 +1235,24 @@ export default {
         return await env.ASSETS.fetch(adminAssetRequest);
       }
 
-      if (url.pathname === "/" && request.method === "GET") {
-        const response = await env.ASSETS.fetch(request);
+      if (url.pathname === "/" && (request.method === "GET" || request.method === "HEAD")) {
+        // Com html_handling: "none", pedir explicitamente o ficheiro index.html.
+        const indexUrl = new URL("/index.html", url.origin);
+        const indexRequest = new Request(indexUrl.toString(), request);
+        const response = await env.ASSETS.fetch(indexRequest);
+
+        if (!response.ok) {
+          console.error("Não foi possível carregar public/index.html:", response.status);
+          return htmlResponse("<!doctype html><html lang='pt-MZ'><meta charset='utf-8'><title>MOZ NOTÍCIAS</title><h1>Portal temporariamente indisponível</h1></html>", 503);
+        }
+
+        if (request.method === "HEAD") {
+          return new Response(null, {
+            status: response.status,
+            headers: response.headers
+          });
+        }
+
         let html = await response.text();
         html = injectSeo(html, {
           title: "MOZ NOTÍCIAS | Informação de Moçambique e do Mundo",
