@@ -441,7 +441,7 @@ function updateSlugPreview() {
   const selected = categorySelect.options[categorySelect.selectedIndex];
   const categorySlug = selected && selected.value
     ? (selected.dataset.slug || slugify(selected.textContent))
-    : "categoria";
+    : "noticias";
   const slug = slugify(document.getElementById("slug").value || document.getElementById("title").value);
   document.getElementById("slugPreview").textContent =
     slug ? `${SITE_ORIGIN}/${categorySlug}/${slug}/` : "O endereço será apresentado depois de escrever o título.";
