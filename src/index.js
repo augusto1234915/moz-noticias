@@ -868,7 +868,7 @@ async function adminRouter(request, env, url) {
     return json({ success: true, id: result.meta.last_row_id, name, slug }, 201);
   }
 
-  const categoryAdminMatch = path.match(/^\\/api\\/admin\\/categories\\/(\\d+)$/);
+  const categoryAdminMatch = path.match(/^\/api\/admin\/categories\/(\d+)$/);
   if (categoryAdminMatch && method === "PUT") {
     const id = Number(categoryAdminMatch[1]);
     const data = await bodyJson(request);
