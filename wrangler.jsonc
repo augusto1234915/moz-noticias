@@ -17,6 +17,6 @@
   ],
   "vars": {
     "TURNSTILE_SITE_KEY": "0x4AAAAAAGzTwaqcZbor3dBs",
-    "TURNSTILE_HOSTNAMES": "moznoticias.com,www.moznoticias.com,moz-noticias.moznoticias356.workers.dev"
+    "TURNSTILE_HOSTNAMES": "moznoticias.com,www.moznoticias.com"
   }
 }
