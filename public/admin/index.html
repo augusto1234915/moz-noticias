@@ -235,6 +235,23 @@ body{background:#f1f5fb}
 .btn,.logout{border-radius:9px}
 .menu a{transition:background .18s,color .18s}
 @media(max-width:800px){.content{padding-top:22px}}
+
+.stats-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px 20px;border-bottom:1px solid var(--border)}
+.stats-toolbar select{padding:9px 12px;border:1px solid var(--border);border-radius:8px;background:#fff;color:var(--dark)}
+.stats-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:18px 20px}
+.stats-summary .card{box-shadow:none;background:#f8faff}
+.stats-chart{padding:8px 20px 22px;display:flex;align-items:flex-end;gap:7px;min-height:180px;overflow-x:auto}
+.stats-day{flex:1 0 22px;min-width:22px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:7px;height:145px}
+.stats-bar{width:100%;min-height:2px;background:#1765d1;border-radius:5px 5px 0 0}
+.stats-day small{font-size:9px;color:var(--muted);white-space:nowrap;transform:rotate(-35deg);transform-origin:top center}
+.stats-list{padding:0 20px 18px}
+.stats-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--border);font-size:13px}
+.stats-row:last-child{border-bottom:0}
+.stats-row a{color:var(--blue);font-weight:700}
+.stats-value{font-weight:800;white-space:nowrap}
+.stats-note{padding:0 20px 18px;color:var(--muted);font-size:11px;line-height:1.5}
+@media(max-width:600px){.stats-summary{grid-template-columns:1fr}.stats-chart{gap:5px;padding-left:14px;padding-right:14px}}
+
 </style>
 </head>
 
@@ -358,6 +375,30 @@ body{background:#f1f5fb}
             <div class="card-label">Categorias activas</div>
             <div class="card-value" id="categoryCount">—</div>
           </div>
+        </div>
+
+        <div class="panel" style="margin-bottom:22px" id="statisticsPanel">
+          <div class="panel-head">Estatísticas de audiência</div>
+          <div class="stats-toolbar">
+            <span class="subtitle">Visualizações reais de artigos</span>
+            <label for="statsPeriod">Período
+              <select id="statsPeriod">
+                <option value="7">Últimos 7 dias</option>
+                <option value="30" selected>Últimos 30 dias</option>
+                <option value="90">Últimos 90 dias</option>
+                <option value="all">Todo o período registado</option>
+              </select>
+            </label>
+          </div>
+          <div class="stats-summary">
+            <div class="card"><div class="card-label">Visualizações no período</div><div class="card-value" id="periodViews">—</div></div>
+            <div class="card"><div class="card-label">Visualizações totais (histórico)</div><div class="card-value" id="lifetimeViews">—</div></div>
+          </div>
+          <div class="panel-head">Evolução diária</div>
+          <div class="stats-chart" id="statsChart"><div class="empty">A carregar estatísticas...</div></div>
+          <div class="panel-head">Notícias mais lidas</div>
+          <div class="stats-list" id="topArticles"><div class="empty">A carregar...</div></div>
+          <div class="stats-note" id="statsNote">O histórico de visualizações já existente será preservado.</div>
         </div>
 
         <div class="panel" id="noticias">
@@ -552,6 +593,47 @@ function formatarData(value){
     : date.toLocaleDateString("pt-MZ");
 }
 
+function formatarNumero(value){
+  return new Intl.NumberFormat("pt-MZ").format(Number(value) || 0);
+}
+
+async function carregarEstatisticas(){
+  const period = document.getElementById("statsPeriod")?.value || "30";
+  const chart = document.getElementById("statsChart");
+  const top = document.getElementById("topArticles");
+  try{
+    const response = await fetch("/api/admin/stats?period=" + encodeURIComponent(period), {
+      cache:"no-store", credentials:"same-origin"
+    });
+    if(response.status === 401 || response.status === 403){
+      mostrarLogin("A sessão expirou. Inicia sessão novamente.");
+      return;
+    }
+    if(!response.ok) throw new Error("Não foi possível carregar as estatísticas.");
+    const data = await response.json();
+    if(!data.success) throw new Error(data.error || "Resposta inválida.");
+    document.getElementById("periodViews").textContent = formatarNumero(data.periodViews);
+    document.getElementById("lifetimeViews").textContent = formatarNumero(data.lifetimeViews);
+    const days = Array.isArray(data.days) ? data.days : [];
+    const max = Math.max(1, ...days.map(item => Number(item.views) || 0));
+    chart.innerHTML = days.length ? days.map(item => {
+      const value = Number(item.views) || 0;
+      const height = Math.max(3, Math.round(value / max * 125));
+      return '<div class="stats-day" title="' + escapeHTML(item.day) + ': ' + formatarNumero(value) + ' visualizações"><div class="stats-bar" style="height:' + height + 'px"></div><small>' + escapeHTML(String(item.day).slice(5)) + '</small></div>';
+    }).join("") : '<div class="empty">Ainda não há dados diários para este período.</div>';
+    const items = Array.isArray(data.topArticles) ? data.topArticles : [];
+    top.innerHTML = items.length ? items.map((item,index) =>
+      '<div class="stats-row"><span>' + (index+1) + '. <a href="/' + encodeURIComponent(item.category_slug || "noticias") + '/' + encodeURIComponent(item.slug) + '/" target="_blank" rel="noopener">' + escapeHTML(item.title) + '</a></span><span class="stats-value">' + formatarNumero(item.views) + '</span></div>'
+    ).join("") : '<div class="empty">Ainda não há notícias com visualizações neste período.</div>';
+    document.getElementById("statsNote").textContent = data.historicalNote || "";
+  }catch(error){
+    chart.innerHTML = '<div class="empty">' + escapeHTML(error.message) + '</div>';
+    top.innerHTML = "";
+  }
+}
+
+document.getElementById("statsPeriod")?.addEventListener("change", carregarEstatisticas);
+
 async function carregarPainel(){
   const total = document.getElementById("total");
   const publishedCount = document.getElementById("publishedCount");
@@ -601,6 +683,7 @@ async function carregarPainel(){
     draftCount.textContent = String(drafts);
     database.textContent = "Ligada";
     document.getElementById("categoryCount").textContent = String(categories.length);
+    await carregarEstatisticas();
 
     const recent = articles.slice(0, 6);
     recentArticles.innerHTML = recent.map(item => {
