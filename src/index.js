@@ -227,13 +227,18 @@ function escapeHTML(value) {
   })[char]);
 }
 
+function canonicalOrigin(origin) {
+  const hostname = new URL(origin).hostname;
+  return hostname.endsWith(".workers.dev") ? origin : "https://www.moznoticias.com";
+}
+
 function articlePermalink(article, origin) {
   const category = makeSlug(article.category_slug || article.category || "noticias");
-  return `${origin}/${category}/${makeSlug(article.slug)}/`;
+  return `${canonicalOrigin(origin)}/${category}/${makeSlug(article.slug)}/`;
 }
 
 function categoryPermalink(category, origin) {
-  return `${origin}/${makeSlug(category.slug)}/`;
+  return `${canonicalOrigin(origin)}/${makeSlug(category.slug)}/`;
 }
 
 function xmlEscape(value) {
@@ -309,23 +314,26 @@ async function renderArticlePage(request, env, article) {
   const canonical = articlePermalink(article, origin);
   const description = article.meta_description || article.summary || article.title;
   const date = article.published_at || new Date().toISOString();
+  const canonicalBase = canonicalOrigin(origin);
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": "NewsArticle",
-    headline: article.title,
-    description,
-    image: article.image_url ? [article.image_url] : undefined,
-    datePublished: date,
-    dateModified: article.updated_at || date,
-    author: { "@type": "Organization", name: article.author || "Redacção MOZ NOTÍCIAS" },
-    publisher: { "@type": "Organization", name: "MOZ NOTÍCIAS" },
-    mainEntityOfPage: { "@type": "WebPage", "@id": canonical },
     "@graph": [
+      {
+        "@type": "NewsArticle",
+        headline: article.title,
+        description,
+        image: article.image_url ? [article.image_url] : undefined,
+        datePublished: date,
+        dateModified: article.updated_at || date,
+        author: { "@type": "Organization", name: article.author || "Redacção MOZ NOTÍCIAS" },
+        publisher: { "@type": "Organization", name: "MOZ NOTÍCIAS" },
+        mainEntityOfPage: { "@type": "WebPage", "@id": canonical }
+      },
       {
         "@type": "BreadcrumbList",
         itemListElement: [
-          { "@type": "ListItem", position: 1, name: "Início", item: origin + "/" },
-          { "@type": "ListItem", position: 2, name: article.category || "Notícias", item: origin + "/" + makeSlug(article.category_slug || "noticias") + "/" },
+          { "@type": "ListItem", position: 1, name: "Início", item: canonicalBase + "/" },
+          { "@type": "ListItem", position: 2, name: article.category || "Notícias", item: canonicalBase + "/" + makeSlug(article.category_slug || "noticias") + "/" },
           { "@type": "ListItem", position: 3, name: article.title, item: canonical }
         ]
       }
@@ -854,6 +862,11 @@ export default {
     const url = new URL(request.url);
 
     try {
+      // Domínio principal canónico: www.
+      if (url.hostname === "moznoticias.com" && request.method === "GET") {
+        return Response.redirect(`https://www.moznoticias.com${url.pathname}${url.search}`, 301);
+      }
+
       // Sitemap XML principal.
       if (url.pathname === "/sitemap.xml" && request.method === "GET") {
         const rows = await env.DB.prepare(`
@@ -1066,8 +1079,8 @@ export default {
         html = injectSeo(html, {
           title: "MOZ NOTÍCIAS | Informação de Moçambique e do Mundo",
           description: "Acompanhe as últimas notícias de Moçambique e do mundo: política, economia, sociedade, desporto, emprego, educação, saúde e tecnologia.",
-          canonical: url.origin + "/",
-          jsonLd: { "@context": "https://schema.org", "@type": "NewsMediaOrganization", name: "MOZ NOTÍCIAS", url: url.origin + "/", inLanguage: "pt-MZ" }
+          canonical: canonicalOrigin(url.origin) + "/",
+          jsonLd: { "@context": "https://schema.org", "@type": "NewsMediaOrganization", name: "MOZ NOTÍCIAS", url: canonicalOrigin(url.origin) + "/", inLanguage: "pt-MZ" }
         });
         return htmlResponse(html, response.status);
       }
