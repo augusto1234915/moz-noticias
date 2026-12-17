@@ -921,7 +921,7 @@ export default {
         /^\/(?:atom\.xml|rss\.xml)$/i.test(legacyPath) ||
         /^\/feeds(?:\/|$)/i.test(legacyPath);
 
-      if (isLegacySearchOrFeed && (request.method === "GET" || request.method === "HEAD")) {
+      if (isLegacySearchOrFeed) {
         return Response.redirect("https://www.moznoticias.com/", 301);
       }
 
@@ -932,8 +932,7 @@ export default {
       const isLegacyBloggerPage =
         /^\/p\/[^/]+\.html$/i.test(legacyPath);
 
-      if ((isLegacyBloggerArticle || isLegacyBloggerArchive || isLegacyBloggerPage) &&
-          (request.method === "GET" || request.method === "HEAD")) {
+      if (isLegacyBloggerArticle || isLegacyBloggerArchive || isLegacyBloggerPage) {
         const goneHtml = "<!doctype html><html lang='pt-MZ'><head><meta charset='utf-8'><meta name='robots' content='noindex,nofollow'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Conteúdo removido | MOZ NOTÍCIAS</title></head><body><main><h1>Conteúdo removido permanentemente</h1><p>Este endereço antigo já não está disponível no MOZ NOTÍCIAS.</p></main></body></html>";
         return new Response(request.method === "HEAD" ? null : goneHtml, {
           status: 410,
