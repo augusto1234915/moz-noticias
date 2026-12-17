@@ -275,7 +275,7 @@ function injectSeo(html, { title, description, canonical, image, type = "website
     jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, "\\u003c")}</script>` : ""
   ].filter(Boolean).join("\n");
   return html.replace("</head>", `${tags}\n</head>`)
-    .replace(/<title>[\\s\\S]*?<\\/title>/i, `<title>${escapeHTML(title)}</title>`);
+    .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHTML(title)}</title>`);
 }
 
 function renderArticleMarkup(article, canonical) {
@@ -341,8 +341,12 @@ async function renderCategoryPage(request, env, category, articles) {
     const href = articlePermalink(article, origin);
     return `<article class="news-card"><a href="${href}">${article.image_url ? `<img class="news-image" src="${escapeHTML(article.image_url)}" alt="${escapeHTML(article.title)}" loading="lazy">` : ""}<div class="news-content"><span class="category">${escapeHTML(category.name)}</span><h3>${escapeHTML(article.title)}</h3><p>${escapeHTML(article.summary || "")}</p></div></a></article>`;
   }).join("");
-  html = html.replace(/<div id="homeView">[\\s\\S]*?<\\/div>\\s*<\\/div>\\s*<\\/main>/,
-    `<div id="homeView"><section><div class="section-title"><h1>${escapeHTML(category.name)}</h1></div><div class="news-grid">${cards || '<div class="empty">Ainda não existem notícias nesta categoria.</div>'}</div></section></div></main>`);
+  const homeStart = html.indexOf('<div id="homeView">');
+  const mainEnd = html.indexOf("</main>", homeStart);
+  if (homeStart >= 0 && mainEnd > homeStart) {
+    const categoryMarkup = `<div id="homeView"><section><div class="section-title"><h1>${escapeHTML(category.name)}</h1></div><div class="news-grid">${cards || '<div class="empty">Ainda não existem notícias nesta categoria.</div>'}</div></section></div>`;
+    html = html.slice(0, homeStart) + categoryMarkup + html.slice(mainEnd);
+  }
   html = injectSeo(html, {
     title: `${category.name} | MOZ NOTÍCIAS`,
     description: `Últimas notícias de ${category.name} em Moçambique e no mundo.`,
@@ -859,7 +863,14 @@ export default {
       }
 
       if (url.pathname === "/robots.txt" && request.method === "GET") {
-        return new Response(`User-agent: *\\nAllow: /\\nDisallow: /admin/\\nDisallow: /api/\\nSitemap: ${url.origin}/sitemap.xml\\nSitemap: ${url.origin}/news-sitemap.xml\\n`, {headers:{"Content-Type":"text/plain; charset=utf-8"}});
+        return new Response(`User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\nSitemap: ${url.origin}/sitemap.xml\nSitemap: ${url.origin}/news-sitemap.xml\n`, {headers:{"Content-Type":"text/plain; charset=utf-8"}});
+      }
+
+      // Compatibilidade com endereços antigos do Blogger /AAAA/MM/slug.html.
+      const bloggerPath = url.pathname.match(/^\/(\d{4})\/(\d{2})\/([a-z0-9-]+)\.html$/i);
+      if (bloggerPath && request.method === "GET") {
+        const legacyArticle = await findPublishedArticle(env, bloggerPath[3]);
+        if (legacyArticle) return Response.redirect(articlePermalink(legacyArticle, url.origin), 301);
       }
 
       // Compatibilidade com links antigos do frontend /?artigo=slug.
@@ -870,20 +881,20 @@ export default {
       }
 
       // Permalink novo: /categoria/slug/
-      const permalinkMatch = url.pathname.match(/^\\/([a-z0-9-]+)\\/([a-z0-9-]+)\\/?$/i);
+      const permalinkMatch = url.pathname.match(/^\/([a-z0-9-]+)\/([a-z0-9-]+)\/?$/i);
       if (permalinkMatch && request.method === "GET") {
         const [, categorySlug, articleSlug] = permalinkMatch;
         const article = await findPublishedArticle(env, articleSlug);
         if (!article) return htmlResponse("<!doctype html><html lang='pt'><meta charset='utf-8'><title>Notícia não encontrada | MOZ NOTÍCIAS</title><h1>Notícia não encontrada</h1><p>Esta publicação não está disponível.</p><a href='/'>Voltar ao início</a></html>", 404);
         const correctUrl = articlePermalink(article, url.origin);
-        if (url.pathname.replace(/\\/$/, "") !== new URL(correctUrl).pathname.replace(/\\/$/, "")) {
+        if (url.pathname.replace(/\/$/, "") !== new URL(correctUrl).pathname.replace(/\/$/, "")) {
           return Response.redirect(correctUrl, 301);
         }
         return await renderArticlePage(request, env, article);
       }
 
       // Página indexável de categoria: /categoria/
-      const categoryMatch = url.pathname.match(/^\\/([a-z0-9-]+)\\/?$/i);
+      const categoryMatch = url.pathname.match(/^\/([a-z0-9-]+)\/?$/i);
       if (categoryMatch && request.method === "GET" && !["admin","api","sitemap.xml","robots.txt","news-sitemap.xml"].includes(categoryMatch[1])) {
         const category = await env.DB.prepare("SELECT id, name, slug FROM categories WHERE slug = ? LIMIT 1").bind(categoryMatch[1]).first();
         if (category) {
