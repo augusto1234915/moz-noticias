@@ -1138,6 +1138,13 @@ export default {
         }, 404);
       }
 
+      // Entrada explícita do painel: resolver /admin/ para o ficheiro index.
+      if ((url.pathname === "/admin" || url.pathname === "/admin/") && (request.method === "GET" || request.method === "HEAD")) {
+        const adminIndexUrl = new URL("/admin/index.html", "https://www.moznoticias.com");
+        const adminIndexRequest = new Request(adminIndexUrl.toString(), request);
+        return await env.ASSETS.fetch(adminIndexRequest);
+      }
+
       if (url.pathname === "/" && request.method === "GET") {
         const response = await env.ASSETS.fetch(request);
         let html = await response.text();
