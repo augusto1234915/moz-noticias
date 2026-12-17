@@ -922,7 +922,7 @@ export default {
 
       // Permalink novo: /categoria/slug/
       const permalinkMatch = url.pathname.match(/^\/([a-z0-9-]+)\/([a-z0-9-]+)\/?$/i);
-      if (permalinkMatch && request.method === "GET") {
+      if (permalinkMatch && request.method === "GET" && !["api", "admin"].includes(permalinkMatch[1])) {
         const [, categorySlug, articleSlug] = permalinkMatch;
         const article = await findPublishedArticle(env, articleSlug);
         if (!article) return htmlResponse("<!doctype html><html lang='pt'><meta charset='utf-8'><title>Notícia não encontrada | MOZ NOTÍCIAS</title><h1>Notícia não encontrada</h1><p>Esta publicação não está disponível.</p><a href='/'>Voltar ao início</a></html>", 404);
