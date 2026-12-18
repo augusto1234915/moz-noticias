@@ -757,18 +757,10 @@ async function loadHome(){
 
     const leadStories = articles.filter(item => item && item.slug);
     if(leadStories.length){
-      let lastLeadIndex = -1;
-      const showRandomLead = () => {
-        let nextIndex = Math.floor(Math.random() * leadStories.length);
-        if(leadStories.length > 1 && nextIndex === lastLeadIndex){
-          nextIndex = (nextIndex + 1 + Math.floor(Math.random() * (leadStories.length - 1))) % leadStories.length;
-        }
-        lastLeadIndex = nextIndex;
-        $("leadNews").innerHTML = leadCard(leadStories[nextIndex], true);
-      };
-      showRandomLead();
+      // A API já devolve as notícias por data decrescente: a primeira é a mais recente.
+      // Mantém o destaque alinhado com a imagem antecipada no HTML inicial pelo Worker.
       if(window.mozLeadRotation) clearInterval(window.mozLeadRotation);
-      if(leadStories.length > 1) window.mozLeadRotation = setInterval(showRandomLead, 9000);
+      $("leadNews").innerHTML = leadCard(leadStories[0], true);
     }else{
       $("leadNews").innerHTML = '<div class="empty">As notícias em destaque serão apresentadas aqui.</div>';
     }
