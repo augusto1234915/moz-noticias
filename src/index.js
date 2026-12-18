@@ -373,7 +373,10 @@ function renderArticleMarkup(article, canonical, related = [], popular = []) {
         <div class="article-body">${escapeHTML(article.content).replace(/\n/g, "<br>")}</div>
         ${article.related_url ? `<div class="read-also"><strong>Leia também:</strong> <a href="${escapeHTML(article.related_url)}">${escapeHTML(article.related_title || "Leia esta notícia relacionada")}</a></div>` : ""}
         <section class="share-section"><h2>Partilhar esta notícia</h2><p>Utilize as opções de partilha disponíveis no seu dispositivo.</p></section>
-        <section class="author-profile"><h2>Perfil jornalístico</h2><strong>${escapeHTML(article.author || "Redacção MOZ NOTÍCIAS")}</strong><p>Autor desta publicação no MOZ NOTÍCIAS. Consulte os nossos <a href="/contactos/">contactos</a> e a <a href="/politica-editorial/">política editorial</a>.</p></section>
+        <section class="author-profile" aria-label="Perfil jornalístico do autor">
+          <img src="/images/eliseu-raimundo.webp" width="88" height="88" loading="lazy" decoding="async" alt="Retrato de Eliseu Raimundo, autor do MOZ NOTÍCIAS" style="width:88px;height:88px;flex:0 0 88px;object-fit:cover;border-radius:50%">
+          <div><h2>Perfil jornalístico</h2><strong>Eliseu Raimundo</strong><p>Autor do MOZ NOTÍCIAS. Assina os artigos publicados neste portal. Para informações, correcções ou contacto editorial, consulte os <a href="/contactos/">contactos</a> e a <a href="/politica-editorial/">política editorial</a>.</p></div>
+        </section>
         <section class="related-section"><div class="section-title"><h2>Notícias Relacionadas</h2></div><div class="news-grid">${relatedMarkup || '<div class="empty">Ainda não existem notícias relacionadas.</div>'}</div><p class="latest-cta"><a href="/ultima-hora/">Ver notícias de última hora →</a></p></section>
         <p><a class="back-link" href="${categoryUrl}">Mais notícias de ${escapeHTML(article.category || "Notícias")}</a></p>
       </article>
@@ -428,8 +431,18 @@ async function renderArticlePage(request, env, article) {
         image: article.image_url ? [article.image_url] : undefined,
         datePublished: date,
         dateModified: article.updated_at || date,
-        author: { "@type": "Organization", name: article.author || "Redacção MOZ NOTÍCIAS" },
-        publisher: { "@type": "Organization", name: "MOZ NOTÍCIAS" },
+        author: {
+          "@type": "Person",
+          name: "Eliseu Raimundo",
+          image: canonicalBase + "/images/eliseu-raimundo.webp",
+          worksFor: { "@type": "NewsMediaOrganization", name: "MOZ NOTÍCIAS", url: canonicalBase + "/" }
+        },
+        publisher: {
+          "@type": "NewsMediaOrganization",
+          name: "MOZ NOTÍCIAS",
+          url: canonicalBase + "/",
+          logo: { "@type": "ImageObject", url: canonicalBase + "/images/moz-noticias-mark.webp" }
+        },
         mainEntityOfPage: { "@type": "WebPage", "@id": canonical }
       },
       {
