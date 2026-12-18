@@ -883,7 +883,7 @@ async function adminRouter(request, env, url) {
     `).bind(...(status === "all" ? [] : [status])).all();
     return json({ success: true, comments: rows.results || [] });
   }
-  const commentAdminMatch = path.match(/^\/api\/admin\/comments\/(\d+)$/);
+  const commentAdminMatch = path.match(new RegExp("^/api/admin/comments/(\\d+)$"));
   if (commentAdminMatch && method === "PATCH") {
     const data = await bodyJson(request);
     if (!["approved", "rejected"].includes(data?.status)) return json({ success: false, error: "Estado de moderação inválido." }, 400);
