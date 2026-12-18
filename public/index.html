@@ -612,9 +612,15 @@ function normalizeCategory(value){
     .replace(/[^a-z0-9]+/g, "-");
 }
 
+function thumbnailImageUrl(imageUrl){
+  if (!imageUrl || !imageUrl.startsWith("https://www.moznoticias.com/media/articles/")) return imageUrl;
+  return imageUrl.replace(/\.[^.]+$/, "-640.webp");
+}
+
 function card(article){
+  const thumbnailUrl = thumbnailImageUrl(article.image_url);
   const image = article.image_url
-    ? `<img class="news-image" src="${escapeHTML(article.image_url)}" width="640" height="360" alt="${escapeHTML(article.title)}" loading="lazy" decoding="async">`
+    ? `<img class="news-image" src="${escapeHTML(thumbnailUrl)}" onerror="this.onerror=null;this.src='${escapeHTML(article.image_url)}'" width="640" height="360" alt="${escapeHTML(article.title)}" loading="lazy" decoding="async">`
     : `<div class="no-image">MOZ NOTÍCIAS</div>`;
 
   return `
@@ -637,7 +643,9 @@ function card(article){
 
 function leadCard(article, main = false){
   const href = `/${encodeURIComponent(article.category_slug || normalizeCategory(article.category))}/${encodeURIComponent(article.slug)}/`;
-  const image = article.image_url ? `<img src="${escapeHTML(article.image_url)}" width="${main ? 1200 : 640}" height="${main ? 675 : 480}" alt="${escapeHTML(article.title)}" loading="${main ? "eager" : "lazy"}" decoding="async" ${main ? 'fetchpriority="high"':""}>` : "";
+  const imageUrl = main ? article.image_url : thumbnailImageUrl(article.image_url);
+  const imageFallback = !main && imageUrl !== article.image_url ? ` onerror="this.onerror=null;this.src='${escapeHTML(article.image_url)}'"` : "";
+  const image = article.image_url ? `<img src="${escapeHTML(imageUrl)}"${imageFallback} width="${main ? 1200 : 640}" height="${main ? 675 : 480}" alt="${escapeHTML(article.title)}" loading="${main ? "eager" : "lazy"}" decoding="async" ${main ? 'fetchpriority="high"':""}>` : "";
   if(main){
     return `<a class="lead-main" href="${href}" aria-label="Ler: ${escapeHTML(article.title)}">${image}<div class="lead-copy"><span class="lead-kicker">EM DESTAQUE</span><h1>${escapeHTML(article.title)}</h1></div></a>`;
   }
