@@ -1695,6 +1695,21 @@ export default {
 
         if (request.method === "GET" && isLikelyHumanRequest(request)) await recordPageView(env, "/", "home", "Página inicial");
         let html = await response.text();
+
+        // Antecipar a descoberta da imagem do destaque no HTML inicial.
+        // A consulta usa a mesma ordenação da API pública de notícias.
+        const latestHomeArticle = await env.DB.prepare(`
+          SELECT image_url
+          FROM articles
+          WHERE status = 'published'
+          ORDER BY COALESCE(published_at, created_at) DESC
+          LIMIT 1
+        `).first();
+        if (latestHomeArticle?.image_url) {
+          const preloadTag = `<link rel="preload" as="image" href="${escapeHTML(latestHomeArticle.image_url)}" fetchpriority="high">\n`;
+          html = html.replace("</head>", `${preloadTag}</head>`);
+        }
+
         html = injectSeo(html, {
           title: "MOZ NOTÍCIAS | Informação de Moçambique e do Mundo",
           description: "Acompanhe as últimas notícias de Moçambique e do mundo: política, economia, sociedade, desporto, emprego e actualidade.",
