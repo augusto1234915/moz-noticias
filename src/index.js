@@ -385,6 +385,34 @@ function injectSeo(html, { title, description, canonical, image, type = "website
     .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHTML(title)}</title>`);
 }
 
+function sanitizeArticleHtml(input) {
+  const allowed = new Set(["p","br","strong","b","em","i","u","h2","h3","ul","ol","li","blockquote","a","img","figure","figcaption","div","span"]);
+  return String(input || "")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<(script|style|iframe|object|svg|math)[^>]*>[\s\S]*?<\/\1\s*>/gi, "")
+    .replace(/<\/?([a-z0-9-]+)\b([^>]*)>/gi, (whole, tagName, rawAttrs) => {
+      const tag = tagName.toLowerCase();
+      if (!allowed.has(tag)) return "";
+      if (whole.startsWith("</")) return ["br","img"].includes(tag) ? "" : "</" + tag + ">";
+      const attrs = [];
+      const attrPattern = /([a-zA-Z-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g;
+      let match;
+      while ((match = attrPattern.exec(rawAttrs))) {
+        const name = match[1].toLowerCase();
+        const value = match[2] ?? match[3] ?? match[4] ?? "";
+        if (name === "href" && tag === "a" && /^(https:\/\/|mailto:|\/)/i.test(value)) attrs.push('href="' + escapeHTML(value) + '" rel="nofollow noopener"');
+        if (name === "src" && tag === "img" && /^https:\/\//i.test(value)) attrs.push('src="' + escapeHTML(value) + '" loading="lazy" decoding="async"');
+        if (["alt","title"].includes(name) && ["img","a"].includes(tag)) attrs.push(name + '="' + escapeHTML(value) + '"');
+        if (["width","height"].includes(name) && tag === "img" && /^\d{1,4}$/.test(value)) attrs.push(name + '="' + value + '"');
+        if (name === "style" && ["p","div","span","figure","img"].includes(tag)) {
+          const safe = value.split(";").map(part => part.trim()).filter(part => /^(text-align:\s*(left|center|right|justify)|float:\s*(left|right)|width:\s*\d{1,3}%|max-width:\s*100%)$/i.test(part)).join(";");
+          if (safe) attrs.push('style="' + escapeHTML(safe) + '"');
+        }
+      }
+      return "<" + tag + (attrs.length ? " " + attrs.join(" ") : "") + ">";
+    });
+}
+
 function renderArticleMarkup(article, canonical, related = [], popular = []) {
   const categoryUrl = `/${makeSlug(article.category_slug || "noticias")}/`;
   const date = article.published_at || new Date().toISOString();
@@ -405,7 +433,7 @@ function renderArticleMarkup(article, canonical, related = [], popular = []) {
         <div class="article-info">Por ${escapeHTML("Eliseu Raimundo")} · <time datetime="${escapeHTML(date)}">${escapeHTML(date.slice(0,10))}</time></div>
         ${article.image_url ? `<img class="article-cover" src="${escapeHTML(article.image_url)}" alt="${escapeHTML(article.title)}" loading="eager" decoding="async" fetchpriority="high">` : ""}
         ${article.summary ? `<div class="article-summary">${escapeHTML(article.summary)}</div>` : ""}
-        <div class="article-body">${escapeHTML(article.content).replace(/\n/g, "<br>")}</div>
+        <div class="article-body">${sanitizeArticleHtml(article.content)}</div>
         ${article.related_url ? `<div class="read-also"><strong>Leia também:</strong> <a href="${escapeHTML(article.related_url)}">${escapeHTML(article.related_title || "Leia esta notícia relacionada")}</a></div>` : ""}
         <section class="share-section"><h2>Partilhar esta notícia</h2><p>Utilize as opções de partilha disponíveis no seu dispositivo.</p></section>
         <section class="author-profile" aria-label="Perfil jornalístico do autor">
@@ -868,7 +896,7 @@ async function adminRouter(request, env, url) {
     }
 
     const title = String(data.title || "").trim();
-    const content = String(data.content || "").trim();
+    const content = sanitizeArticleHtml(String(data.content || "").trim());
     const summary = String(data.summary || "").trim();
     const image = String(data.image_url || "").trim();
     const relatedUrl = normalizeRelatedArticleUrl(data.related_url);
@@ -966,7 +994,7 @@ async function adminRouter(request, env, url) {
     }
 
     const title = String(data.title || "").trim();
-    const content = String(data.content || "").trim();
+    const content = sanitizeArticleHtml(String(data.content || "").trim());
     const summary = String(data.summary || "").trim();
     const image = String(data.image_url || "").trim();
     const relatedUrl = normalizeRelatedArticleUrl(data.related_url);
