@@ -676,15 +676,30 @@ function showCards(element, articles, message){
 }
 
 
+// Partilha a mesma resposta da API entre a página inicial e a faixa Última Hora.
+let articlesRequestPromise = null;
+function getArticles(){
+  if(!articlesRequestPromise){
+    articlesRequestPromise = fetch("/api/articles",{cache:"no-store"})
+      .then(response=>{
+        if(!response.ok) throw new Error("Não foi possível carregar as notícias");
+        return response.json();
+      })
+      .catch(error=>{
+        articlesRequestPromise = null;
+        throw error;
+      });
+  }
+  return articlesRequestPromise;
+}
+
 // Faixa Última Hora: carrega notícias publicadas em qualquer página do portal
 // e alterna títulos aleatórios com ligação directa para cada notícia.
 async function initializeBreakingTicker(){
   const ticker = $("breakingText");
   if(!ticker) return;
   try{
-    const response = await fetch("/api/articles",{cache:"no-store"});
-    if(!response.ok) throw new Error("Não foi possível carregar a faixa de notícias");
-    const articles = await response.json();
+    const articles = await getArticles();
     const pool = Array.isArray(articles)
       ? articles.filter(item => item && item.title && item.slug)
       : [];
@@ -719,13 +734,7 @@ async function initializeBreakingTicker(){
 
 async function loadHome(){
   try{
-    const response = await fetch("/api/articles", {
-      cache:"no-store"
-    });
-
-    if(!response.ok) throw new Error("Falha ao carregar notícias");
-
-    const articles = await response.json();
+    const articles = await getArticles();
 
     if(!Array.isArray(articles)){
       throw new Error("Resposta inválida do servidor");
