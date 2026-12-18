@@ -567,19 +567,41 @@ document.getElementById("imageFile").addEventListener("change", event => {
   document.getElementById("image_url").value = "";
 });
 
+async function optimizeImageForUpload(file) {
+  if (!file || !file.type.startsWith("image/") || typeof createImageBitmap !== "function") return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const maxWidth = 1600, maxHeight = 1200;
+    const scale = Math.min(1, maxWidth / bitmap.width, maxHeight / bitmap.height);
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = width; canvas.height = height;
+    const context = canvas.getContext("2d");
+    if (!context) { bitmap.close?.(); return file; }
+    context.drawImage(bitmap, 0, 0, width, height);
+    bitmap.close?.();
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/webp", 0.82));
+    if (!blob || blob.size >= file.size) return file;
+    const baseName = file.name.replace(/\\.[^.]+$/, "") || "imagem";
+    return new File([blob], baseName + ".webp", { type: "image/webp", lastModified: Date.now() });
+  } catch { return file; }
+}
+
 async function uploadSelectedImage() {
   if (!selectedImageFile) return document.getElementById("image_url").value.trim();
   const status = document.getElementById("uploadStatus");
-  status.textContent = "A carregar imagem original para o servidor...";
+  status.textContent = "A optimizar a imagem para carregamento mais rápido...";
+  const optimizedFile = await optimizeImageForUpload(selectedImageFile);
   const formData = new FormData();
-  formData.append("image", selectedImageFile);
+  formData.append("image", optimizedFile);
   const response = await fetch(API + "/upload-image", {
     method: "POST", credentials: "same-origin", body: formData
   });
   const data = await response.json().catch(() => ({}));
   if (response.status === 401 || response.status === 403) { window.location.href = "/admin/"; throw new Error("Sessão expirada. Entre novamente."); }
   if (!response.ok || !data.success || !data.image_url) throw new Error(data.error || "Não foi possível carregar a imagem.");
-  status.textContent = "Imagem carregada com qualidade original.";
+  status.textContent = optimizedFile === selectedImageFile ? "Imagem carregada sem conversão." : "Imagem optimizada para WebP: " + (selectedImageFile.size / 1024 / 1024).toFixed(2) + " MB → " + (optimizedFile.size / 1024 / 1024).toFixed(2) + " MB.";
   document.getElementById("image_url").value = data.image_url;
   selectedImageFile = null;
   return data.image_url;
