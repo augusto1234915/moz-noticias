@@ -1506,6 +1506,7 @@ export default {
 
         return json({
           ...article,
+          content: sanitizeArticleHtml(article.content),
           related_url: extra?.related_url || "",
           related_title: relatedTitle,
           related: relatedResult.results || [],
