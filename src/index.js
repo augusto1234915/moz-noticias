@@ -387,7 +387,14 @@ function injectSeo(html, { title, description, canonical, image, type = "website
 
 function sanitizeArticleHtml(input) {
   const allowed = new Set(["p","br","strong","b","em","i","u","h2","h3","ul","ol","li","blockquote","a","img","figure","figcaption","div","span"]);
-  return String(input || "")
+  // Recupera etiquetas de conteúdos antigos guardados como texto escapado.
+  // A lista de permissões abaixo continua a filtrar etiquetas e atributos.
+  const decoded = String(input || "").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#(\d+);/g, (m, n) => { const code = Number(n); return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : m; })
+    .replace(/&#x([0-9a-f]+);/gi, (m, n) => { const code = parseInt(n, 16); return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : m; })
+    .replace(/&amp;/gi, "&");
+  return decoded
     .replace(/<!--[\s\S]*?-->/g, "")
     .replace(/<(script|style|iframe|object|svg|math)[^>]*>[\s\S]*?<\/\1\s*>/gi, "")
     .replace(/<\/?([a-z0-9-]+)\b([^>]*)>/gi, (whole, tagName, rawAttrs) => {
