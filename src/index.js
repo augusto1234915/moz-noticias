@@ -402,7 +402,7 @@ function renderArticleMarkup(article, canonical, related = [], popular = []) {
         <nav aria-label="Breadcrumb"><a href="/">Início</a> › <a href="${categoryUrl}">${escapeHTML(article.category || "Notícias")}</a> › <span>${escapeHTML(article.title)}</span></nav>
         <span class="category">${escapeHTML(article.category || "Notícias")}</span>
         <h1>${escapeHTML(article.title)}</h1>
-        <div class="article-info">Por ${escapeHTML(article.author || "Redacção MOZ NOTÍCIAS")} · <time datetime="${escapeHTML(date)}">${escapeHTML(date.slice(0,10))}</time></div>
+        <div class="article-info">Por ${escapeHTML("Eliseu Raimundo")} · <time datetime="${escapeHTML(date)}">${escapeHTML(date.slice(0,10))}</time></div>
         ${article.image_url ? `<img class="article-cover" src="${escapeHTML(article.image_url)}" alt="${escapeHTML(article.title)}" loading="eager" decoding="async" fetchpriority="high">` : ""}
         ${article.summary ? `<div class="article-summary">${escapeHTML(article.summary)}</div>` : ""}
         <div class="article-body">${escapeHTML(article.content).replace(/\n/g, "<br>")}</div>
@@ -504,8 +504,9 @@ async function renderArticlePage(request, env, article) {
 
 async function renderCategoryPage(request, env, category, articles, pagination = {}) {
   const origin = new URL(request.url).origin;
-  const canonical = categoryPermalink(category, origin);
+  const categoryCanonical = categoryPermalink(category, origin);
   const page = Math.max(1, Number(pagination.page) || 1);
+  const canonical = page > 1 ? `${categoryCanonical}?page=${page}` : categoryCanonical;
   const totalPages = Math.max(1, Number(pagination.totalPages) || 1);
   const pageSize = Number(pagination.pageSize) || 12;
   const response = await siteTemplate(request, env);
@@ -528,8 +529,8 @@ async function renderCategoryPage(request, env, category, articles, pagination =
     html = html.slice(0, homeStart) + categoryMarkup + html.slice(mainEnd);
   }
   html = injectSeo(html, {
-    title: `${category.name} | MOZ NOTÍCIAS`,
-    description: `Últimas notícias de ${category.name} em Moçambique e no mundo.`,
+    title: `${category.name}${page > 1 ? ` – Página ${page}` : ""} | MOZ NOTÍCIAS`,
+    description: `Últimas notícias de ${category.name} em Moçambique e no mundo.${page > 1 ? ` Página ${page}.` : ""}`,
     canonical,
     jsonLd: { "@context": "https://schema.org", "@type": "CollectionPage", name: category.name, url: canonical }
   });
@@ -931,7 +932,7 @@ async function adminRouter(request, env, url) {
       content,
       image || null,
       categoryId,
-      String(data.author || "Redacção MOZ NOTÍCIAS").trim().slice(0, 120),
+      String(data.author || "Eliseu Raimundo").trim().slice(0, 120),
       status,
       String(data.meta_title || title).slice(0, 250),
       String(data.meta_description || summary).slice(0, 320),
@@ -1231,8 +1232,18 @@ export default {
             const lastmod = a.published_at ? `<lastmod>${xmlEscape(new Date(a.published_at).toISOString())}</lastmod>` : "";
             return `<url><loc>${xmlEscape(loc)}</loc>${lastmod}</url>`;
           })];
-        const cats = await env.DB.prepare("SELECT slug FROM categories ORDER BY name").all();
+        const cats = await env.DB.prepare(`
+          SELECT c.slug FROM categories c
+          WHERE EXISTS (
+            SELECT 1 FROM articles a
+            WHERE a.category_id = c.id AND a.status = 'published'
+          )
+          ORDER BY c.name
+        `).all();
         for (const c of cats.results || []) urls.push(`<url><loc>${xmlEscape(`${origin}/${makeSlug(c.slug)}/`)}</loc></url>`);
+        for (const page of ["/sobre-nos/", "/contactos/", "/politica-editorial/", "/politica-de-privacidade/"]) {
+          urls.push(`<url><loc>${xmlEscape(origin + page)}</loc></url>`);
+        }
         return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join("")}</urlset>`, {headers:{"Content-Type":"application/xml; charset=utf-8","Cache-Control":"public, max-age=300"}});
       }
 
