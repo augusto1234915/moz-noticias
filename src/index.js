@@ -276,6 +276,41 @@ async function ensureEditorialTables(env) {
     PRIMARY KEY (article_id, view_date),
     FOREIGN KEY(article_id) REFERENCES articles(id) ON DELETE CASCADE
   )`).run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS page_stats (
+    page_path TEXT PRIMARY KEY,
+    page_type TEXT NOT NULL,
+    page_title TEXT NOT NULL,
+    views INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+  )`).run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS page_daily_stats (
+    page_path TEXT NOT NULL,
+    view_date TEXT NOT NULL,
+    page_type TEXT NOT NULL,
+    page_title TEXT NOT NULL,
+    views INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (page_path, view_date)
+  )`).run();
+}
+
+async function recordPageView(env, pathname, pageType, pageTitle) {
+  await ensureEditorialTables(env);
+  const path = String(pathname || "/").split("?")[0].slice(0, 500) || "/";
+  const type = String(pageType || "page").slice(0, 40);
+  const title = String(pageTitle || path).slice(0, 250);
+  await env.DB.prepare(`INSERT INTO page_stats (page_path, page_type, page_title, views)
+    VALUES (?, ?, ?, 1)
+    ON CONFLICT(page_path) DO UPDATE SET
+      page_type = excluded.page_type,
+      page_title = excluded.page_title,
+      views = page_stats.views + 1,
+      updated_at = CURRENT_TIMESTAMP`).bind(path, type, title).run();
+  await env.DB.prepare(`INSERT INTO page_daily_stats (page_path, view_date, page_type, page_title, views)
+    VALUES (?, date('now'), ?, ?, 1)
+    ON CONFLICT(page_path, view_date) DO UPDATE SET
+      page_type = excluded.page_type,
+      page_title = excluded.page_title,
+      views = page_daily_stats.views + 1`).bind(path, type, title).run();
 }
 
 function normalizeRelatedArticleUrl(value) {
@@ -738,40 +773,42 @@ async function adminRouter(request, env, url) {
 
   await ensureEditorialTables(env);
 
-  // Estatísticas de audiência para o painel administrativo.
+  // Estatísticas gerais: todas as páginas públicas, não apenas artigos.
   if (path === "/api/admin/stats" && method === "GET") {
     const requested = url.searchParams.get("period") || "30";
     const period = ["7", "30", "90", "all"].includes(requested) ? requested : "30";
     const modifier = period === "all" ? null : `-${period} days`;
-    const lifetime = await env.DB.prepare("SELECT COALESCE(SUM(views), 0) AS total FROM article_stats").first();
-    const totalSql = modifier
-      ? "SELECT COALESCE(SUM(views), 0) AS total FROM article_daily_stats WHERE view_date >= date('now', ?)"
-      : "SELECT COALESCE(SUM(views), 0) AS total FROM article_daily_stats";
-    const periodTotal = modifier ? await env.DB.prepare(totalSql).bind(modifier).first() : await env.DB.prepare(totalSql).first();
-    const dailySql = modifier
-      ? "SELECT view_date AS day, SUM(views) AS views FROM article_daily_stats WHERE view_date >= date('now', ?) GROUP BY view_date ORDER BY view_date"
-      : "SELECT view_date AS day, SUM(views) AS views FROM article_daily_stats GROUP BY view_date ORDER BY view_date";
-    const daily = modifier ? await env.DB.prepare(dailySql).bind(modifier).all() : await env.DB.prepare(dailySql).all();
-    const topSql = modifier
-      ? `SELECT a.id, a.title, a.slug, c.slug AS category_slug, SUM(d.views) AS views, COALESCE(s.views, 0) AS lifetime_views
-         FROM article_daily_stats d JOIN articles a ON a.id = d.article_id
-         LEFT JOIN categories c ON c.id = a.category_id
-         LEFT JOIN article_stats s ON s.article_id = a.id
-         WHERE d.view_date >= date('now', ?) GROUP BY a.id, a.title, a.slug, c.slug, s.views
-         ORDER BY views DESC LIMIT 10`
-      : `SELECT a.id, a.title, a.slug, c.slug AS category_slug, SUM(d.views) AS views, COALESCE(s.views, 0) AS lifetime_views
-         FROM article_daily_stats d JOIN articles a ON a.id = d.article_id
-         LEFT JOIN categories c ON c.id = a.category_id
-         LEFT JOIN article_stats s ON s.article_id = a.id
-         GROUP BY a.id, a.title, a.slug, c.slug, s.views ORDER BY views DESC LIMIT 10`;
-    const top = modifier ? await env.DB.prepare(topSql).bind(modifier).all() : await env.DB.prepare(topSql).all();
+    const query = async (sql, bindModifier = true) => bindModifier && modifier
+      ? env.DB.prepare(sql).bind(modifier).all()
+      : env.DB.prepare(sql).all();
+    const totals = modifier
+      ? await env.DB.prepare("SELECT COALESCE(SUM(views),0) AS total FROM page_daily_stats WHERE view_date >= date('now', ?)").bind(modifier).first()
+      : await env.DB.prepare("SELECT COALESCE(SUM(views),0) AS total FROM page_daily_stats").first();
+    const daily = await query(`SELECT view_date AS day, SUM(views) AS views
+      FROM page_daily_stats ${modifier ? "WHERE view_date >= date('now', ?)" : ""}
+      GROUP BY view_date ORDER BY view_date`);
+    const types = await query(`SELECT page_type AS type, SUM(views) AS views
+      FROM page_daily_stats ${modifier ? "WHERE view_date >= date('now', ?)" : ""}
+      GROUP BY page_type ORDER BY views DESC`);
+    const topPages = await query(`SELECT page_path AS path, page_title AS title, page_type AS type, SUM(views) AS views
+      FROM page_daily_stats ${modifier ? "WHERE view_date >= date('now', ?)" : ""}
+      GROUP BY page_path, page_title, page_type ORDER BY views DESC LIMIT 15`);
+    const articleLifetime = await env.DB.prepare("SELECT COALESCE(SUM(views),0) AS total FROM article_stats").first();
+    const nonArticleLifetime = await env.DB.prepare("SELECT COALESCE(SUM(views),0) AS total FROM page_stats WHERE page_type != 'article'").first();
+    const articleTop = await query(`SELECT a.title, a.slug, c.slug AS category_slug, SUM(d.views) AS views
+      FROM article_daily_stats d JOIN articles a ON a.id = d.article_id
+      LEFT JOIN categories c ON c.id = a.category_id
+      ${modifier ? "WHERE d.view_date >= date('now', ?)" : ""}
+      GROUP BY a.id, a.title, a.slug, c.slug ORDER BY views DESC LIMIT 10`);
     return json({
       success: true, period,
-      periodViews: periodTotal?.total || 0,
-      lifetimeViews: lifetime?.total || 0,
+      periodViews: totals?.total || 0,
+      lifetimeViews: (articleLifetime?.total || 0) + (nonArticleLifetime?.total || 0),
       days: daily.results || [],
-      topArticles: top.results || [],
-      historicalNote: "O gráfico diário conta visualizações desde a activação desta funcionalidade. O total geral preserva também as visualizações históricas anteriores."
+      pageTypes: types.results || [],
+      topPages: topPages.results || [],
+      topArticles: articleTop.results || [],
+      historicalNote: "As visualizações diárias de todas as páginas começam a ser registadas a partir desta actualização. O total histórico dos artigos anteriores foi preservado; páginas não relacionadas com artigos passam a ser contabilizadas desde agora."
     });
   }
 
@@ -1245,6 +1282,10 @@ export default {
       };
       const publicAssetPath = publicPages[url.pathname];
       if (publicAssetPath && (request.method === "GET" || request.method === "HEAD")) {
+        if (request.method === "GET" && isLikelyHumanRequest(request)) {
+          const title = ({"/sobre-nos":"Sobre nós","/sobre-nos/":"Sobre nós","/contactos":"Contactos","/contactos/":"Contactos","/politica-de-privacidade":"Política de Privacidade","/politica-de-privacidade/":"Política de Privacidade","/politica-editorial":"Política Editorial","/politica-editorial/":"Política Editorial"})[url.pathname] || url.pathname;
+          await recordPageView(env, url.pathname, "institutional", title);
+        }
         const publicAssetUrl = new URL(publicAssetPath, request.url);
         return await env.ASSETS.fetch(new Request(publicAssetUrl.toString(), request));
       }
@@ -1261,6 +1302,7 @@ export default {
         }
         await ensureEditorialTables(env);
         if (request.method === "GET" && isLikelyHumanRequest(request)) {
+          await recordPageView(env, url.pathname, "article", article.title);
           await env.DB.prepare(`INSERT INTO article_stats (article_id, views) VALUES (?, 1)
             ON CONFLICT(article_id) DO UPDATE SET views = views + 1, updated_at = CURRENT_TIMESTAMP`).bind(article.id).run();
           await env.DB.prepare(`INSERT INTO article_daily_stats (article_id, view_date, views)
@@ -1272,6 +1314,7 @@ export default {
 
       // Arquivo Última Hora: mais notícias por página do que nas categorias.
       if (url.pathname.replace(/\/$/, "") === "/ultima-hora" && request.method === "GET") {
+        if (isLikelyHumanRequest(request)) await recordPageView(env, url.pathname + (url.searchParams.get("page") ? "?page=" + url.searchParams.get("page") : ""), "archive", "Última Hora");
         const page = Math.max(1, Math.min(10000, Number(url.searchParams.get("page")) || 1));
         const pageSize = 30;
         const totalRow = await env.DB.prepare("SELECT COUNT(*) AS total FROM articles WHERE status = 'published'").first();
@@ -1292,6 +1335,7 @@ export default {
       if (categoryMatch && request.method === "GET" && !["admin","api","sitemap.xml","robots.txt","news-sitemap.xml"].includes(categoryMatch[1])) {
         const category = await env.DB.prepare("SELECT id, name, slug FROM categories WHERE slug = ? LIMIT 1").bind(categoryMatch[1]).first();
         if (category) {
+          if (isLikelyHumanRequest(request)) await recordPageView(env, url.pathname + (url.searchParams.get("page") ? "?page=" + url.searchParams.get("page") : ""), "category", category.name);
           const page = Math.max(1, Math.min(10000, Number(url.searchParams.get("page")) || 1));
           const pageSize = 12;
           const totalRow = await env.DB.prepare("SELECT COUNT(*) AS total FROM articles WHERE status = 'published' AND category_id = ?").bind(category.id).first();
@@ -1452,7 +1496,8 @@ export default {
       }
 
       if (url.pathname === "/" && (request.method === "GET" || request.method === "HEAD")) {
-        // Com html_handling: "none", pedir explicitamente o ficheiro index.html.
+        if (request.method === "GET" && isLikelyHumanRequest(request)) await recordPageView(env, "/", "home", "Página inicial");
+        // Com html_handling: "none", pedir explicitamente o ficheiro index.html."
         const indexUrl = new URL("/index.html", url.origin);
         const indexRequest = new Request(indexUrl.toString(), request);
         const response = await env.ASSETS.fetch(indexRequest);
@@ -1480,6 +1525,15 @@ export default {
       }
 
       const assetResponse = await env.ASSETS.fetch(request);
+      const isPublicHtmlPage = request.method === "GET" &&
+        !url.pathname.startsWith("/admin") &&
+        !url.pathname.startsWith("/api/") &&
+        !url.pathname.startsWith("/media/") &&
+        !/\.[a-z0-9]{2,8}$/i.test(url.pathname) &&
+        isLikelyHumanRequest(request);
+      if (assetResponse.ok && isPublicHtmlPage && assetResponse.headers.get("content-type")?.includes("text/html")) {
+        await recordPageView(env, url.pathname, "page", url.pathname);
+      }
       if (!assetResponse.ok && request.method === "GET") {
         return htmlResponse("<!doctype html><html lang='pt-MZ'><head><meta charset='utf-8'><meta name='robots' content='noindex,follow'><title>Página não encontrada | MOZ NOTÍCIAS</title></head><body><main><h1>Página não encontrada</h1><p>O endereço que procuras não está disponível.</p><a href='/'>Voltar ao início</a></main></body></html>", 404);
       }
