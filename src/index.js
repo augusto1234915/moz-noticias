@@ -885,7 +885,7 @@ async function adminRouter(request, env, url) {
     `).bind(...(status === "all" ? [] : [status])).all();
     return json({ success: true, comments: rows.results || [] });
   }
-  const commentAdminMatch = path.match(/^\\/api\\/admin\\/comments\\/(\\d+)$/);
+  const commentAdminMatch = path.match(/^\/api\/admin\/comments\/(\d+)$/);
   if (commentAdminMatch && method === "PATCH") {
     const data = await bodyJson(request);
     if (!["approved", "rejected"].includes(data?.status)) return json({ success: false, error: "Estado de moderação inválido." }, 400);
@@ -1507,6 +1507,7 @@ export default {
 
       // Comentários públicos: apenas os aprovados.
       if (url.pathname === "/api/comments" && request.method === "GET") {
+        await ensureEditorialTables(env);
         const slug = String(url.searchParams.get("slug") || "").trim().slice(0, 180);
         if (!slug) return json({ success: false, error: "Notícia não indicada." }, 400);
         const article = await findPublishedArticle(env, slug);
@@ -1516,6 +1517,7 @@ export default {
       }
       // Todos os comentários ficam pendentes até aprovação editorial.
       if (url.pathname === "/api/comments" && request.method === "POST") {
+        await ensureEditorialTables(env);
         if (!sameOrigin(request)) return json({ success: false, error: "Origem não autorizada." }, 403);
         const data = await bodyJson(request);
         if (!data || typeof data !== "object") return json({ success: false, error: "Dados inválidos." }, 400);
