@@ -1304,7 +1304,7 @@ export default {
       }
 
       if (url.pathname === "/robots.txt" && request.method === "GET") {
-        return new Response(`User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\nSitemap: https://www.moznoticias.com/sitemap.xml\nSitemap: https://www.moznoticias.com/news-sitemap.xml\n`, {headers:{"Content-Type":"text/plain; charset=utf-8"}});
+        return new Response(`User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/admin/\nSitemap: https://www.moznoticias.com/sitemap.xml\nSitemap: https://www.moznoticias.com/news-sitemap.xml\n`, {headers:{"Content-Type":"text/plain; charset=utf-8"}});
       }
 
       // Compatibilidade com links antigos do frontend /?artigo=slug.
