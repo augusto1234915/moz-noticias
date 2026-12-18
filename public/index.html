@@ -465,7 +465,8 @@ img{max-width:100%;height:auto}
 }
 @media(max-width:520px){
   #today{min-width:0}
-  #leadNews,#leadNews>.loading{min-height:330px}
+  /* Mantém a reserva igual à altura real do destaque no telemóvel. */
+  #leadNews,#leadNews>.loading,.lead-main{min-height:360px}
 }
 
 </style>
