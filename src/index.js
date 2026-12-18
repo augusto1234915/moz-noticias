@@ -459,7 +459,7 @@ function renderArticleMarkup(article, canonical, related = [], popular = []) {
         <span class="category">${escapeHTML(article.category || "Notícias")}</span>
         <h1>${escapeHTML(article.title)}</h1>
         <div class="article-info">Por ${escapeHTML("Eliseu Raimundo")} · <time datetime="${escapeHTML(date)}">${escapeHTML(date.slice(0,10))}</time></div>
-        ${article.image_url ? `<img class="article-cover" src="${escapeHTML(article.image_url)}" alt="${escapeHTML(article.title)}" loading="eager" decoding="async" fetchpriority="high">` : ""}
+        ${article.image_url ? `<img class="article-cover" src="${escapeHTML(article.image_url)}" width="1200" height="675" alt="${escapeHTML(article.title)}" loading="eager" decoding="async" fetchpriority="high">` : ""}
         ${article.summary ? `<div class="article-summary">${escapeHTML(article.summary)}</div>` : ""}
         <div class="article-body">${sanitizeArticleHtml(article.content)}</div>
         ${article.related_url ? `<div class="read-also"><strong>Leia também:</strong> <a href="${escapeHTML(article.related_url)}">${escapeHTML(article.related_title || "Leia esta notícia relacionada")}</a></div>` : ""}
