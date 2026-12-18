@@ -293,7 +293,7 @@ nav{
 
 /* Destaque editorial e secções por tema */
 .lead-section{margin:0 0 34px}
-.lead-layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(260px,1fr);gap:18px}
+.lead-layout{display:block}.lead-main{display:block;width:100%;min-height:440px}
 .lead-main{position:relative;min-height:390px;overflow:hidden;border-radius:15px;background:#10213b;color:#fff;box-shadow:0 10px 28px #10213b18}
 .lead-main img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.78}
 .lead-main:after{content:"";position:absolute;inset:25% 0 0;background:linear-gradient(transparent,#071326eF)}
@@ -442,9 +442,7 @@ img{max-width:100%;height:auto}
   .news-content p{font-size:12px}
   .lead-main{min-height:290px}
   .lead-copy h1{font-size:21px}
-  .lead-side{grid-template-columns:1fr;grid-template-rows:repeat(2,minmax(120px,auto))}
-  .lead-small{grid-template-columns:38% 1fr;align-items:stretch}.lead-small img{aspect-ratio:auto;height:100%;min-height:110px}
-  .lead-small-copy h2{font-size:12px;overflow-wrap:anywhere}
+  .lead-main{min-height:360px}.lead-copy{padding:20px}.lead-copy h1{font-size:23px}
   .article-page{padding:15px;border-radius:10px}
   .article-page h1{font-size:22px;line-height:1.3;overflow-wrap:anywhere}
   .article-summary{font-size:16px;line-height:1.55}
@@ -747,12 +745,20 @@ async function loadHome(){
       return;
     }
 
-    const lead = articles.slice(0,3);
-    if(lead.length){
-      $("leadNews").innerHTML = `
-        ${leadCard(lead[0], true)}
-        <div class="lead-side">${lead.slice(1,3).map(item => leadCard(item)).join("")}</div>
-      `;
+    const leadStories = articles.filter(item => item && item.slug);
+    if(leadStories.length){
+      let lastLeadIndex = -1;
+      const showRandomLead = () => {
+        let nextIndex = Math.floor(Math.random() * leadStories.length);
+        if(leadStories.length > 1 && nextIndex === lastLeadIndex){
+          nextIndex = (nextIndex + 1 + Math.floor(Math.random() * (leadStories.length - 1))) % leadStories.length;
+        }
+        lastLeadIndex = nextIndex;
+        $("leadNews").innerHTML = leadCard(leadStories[nextIndex], true);
+      };
+      showRandomLead();
+      if(window.mozLeadRotation) clearInterval(window.mozLeadRotation);
+      if(leadStories.length > 1) window.mozLeadRotation = setInterval(showRandomLead, 9000);
     }else{
       $("leadNews").innerHTML = '<div class="empty">As notícias em destaque serão apresentadas aqui.</div>';
     }
