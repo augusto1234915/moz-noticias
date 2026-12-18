@@ -293,6 +293,8 @@ nav{
 
 /* Destaque editorial e secções por tema */
 .lead-section{margin:0 0 34px}
+/* Reserva a altura do destaque antes de a API carregar as notícias. */
+#leadNews{min-height:390px}
 .lead-layout{display:block}.lead-main{display:block;width:100%;min-height:440px}
 .lead-main{position:relative;min-height:390px;overflow:hidden;border-radius:15px;background:#10213b;color:#fff;box-shadow:0 10px 28px #10213b18}
 .lead-main img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.78}
@@ -310,8 +312,8 @@ nav{
 .lead-small-copy time{font-size:10px;color:var(--muted)}
 .category-band{margin-top:35px}
 .category-band .news-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-@media(max-width:800px){.lead-layout{grid-template-columns:1fr}.lead-main{min-height:360px}.lead-side{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none}.lead-small{grid-template-columns:1fr}.lead-small img{height:145px;min-height:145px}.lead-small-copy{padding:12px}.lead-small-copy h2{font-size:14px}}
-@media(max-width:520px){.lead-main{min-height:330px}.lead-copy{padding:19px}.lead-copy h1{font-size:23px}.lead-copy p{font-size:12px}.lead-side{gap:10px}.lead-small img{height:110px;min-height:110px}.lead-small-copy h2{font-size:12px;margin:7px 0}.lead-small-copy .category{font-size:8px}.category-band .news-grid{grid-template-columns:1fr}}
+@media(max-width:800px){#leadNews{min-height:360px}.lead-layout{grid-template-columns:1fr}.lead-main{min-height:360px}.lead-side{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none}.lead-small{grid-template-columns:1fr}.lead-small img{height:145px;min-height:145px}.lead-small-copy{padding:12px}.lead-small-copy h2{font-size:14px}}
+@media(max-width:520px){#leadNews{min-height:330px}.lead-main{min-height:330px}.lead-copy{padding:19px}.lead-copy h1{font-size:23px}.lead-copy p{font-size:12px}.lead-side{gap:10px}.lead-small img{height:110px;min-height:110px}.lead-small-copy h2{font-size:12px;margin:7px 0}.lead-small-copy .category{font-size:8px}.category-band .news-grid{grid-template-columns:1fr}}
 
 footer{
   background:#10213b;
