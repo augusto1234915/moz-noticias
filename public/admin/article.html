@@ -196,6 +196,7 @@ input:focus,textarea:focus,select:focus{outline:3px solid #0755c91a;border-color
 .character-counter.near-limit{color:#b45309;font-weight:700}
 .character-counter.over-limit{color:#c62828;font-weight:700}
 @media(max-width:650px){main{margin:22px auto 40px}.card{padding:18px}}
+.editor-toolbar{display:flex;flex-wrap:wrap;gap:6px;padding:9px;border:1px solid #cbd5e1;border-bottom:0;border-radius:10px 10px 0 0;background:#f1f5f9}.editor-toolbar button{border:1px solid #cbd5e1;background:#fff;color:#1e293b;border-radius:6px;padding:7px 10px;cursor:pointer;font-size:13px}.editor-toolbar button:hover,.editor-toolbar button:focus{background:#dbeafe;border-color:#2563eb}.toolbar-separator{width:1px;background:#cbd5e1;margin:3px}.rich-editor{min-height:360px;padding:16px;border:1px solid #cbd5e1;border-radius:0 0 10px 10px;background:#fff;color:#172033;line-height:1.75;outline:none;overflow-wrap:anywhere}.rich-editor:focus{border-color:#2563eb;box-shadow:0 0 0 2px #bfdbfe}.rich-editor:empty:before{content:attr(data-placeholder);color:#94a3b8}.rich-editor h2{font-size:1.45em;margin:1.2em 0 .55em}.rich-editor h3{font-size:1.2em;margin:1em 0 .5em}.rich-editor img{max-width:100%;height:auto;border-radius:8px}.rich-editor figure{margin:18px auto;text-align:center}.rich-editor figcaption{font-size:13px;color:#64748b;margin-top:6px}#content{display:none}@media(max-width:650px){.rich-editor{min-height:280px}.editor-toolbar button{padding:7px 8px}}
 </style>
 </head>
 
@@ -252,15 +253,18 @@ input:focus,textarea:focus,select:focus{outline:3px solid #0755c91a;border-color
       </div>
 
       <div class="field">
-        <label for="content">Conteúdo da notícia *</label>
-        <textarea
-          id="content"
-          required
-          placeholder="Escreva o conteúdo completo da notícia"></textarea>
-        <div class="character-counter" id="contentCounter" aria-live="polite">0 caracteres escritos</div>
-        <div class="help">
-          Separe os parágrafos com linhas em branco.
+        <label for="contentEditor">Conteúdo da notícia *</label>
+        <div class="editor-toolbar" role="toolbar" aria-label="Formatação do conteúdo">
+          <button type="button" data-command="bold" title="Negrito"><b>B</b></button><button type="button" data-command="italic" title="Itálico"><i>I</i></button><button type="button" data-command="underline" title="Sublinhado"><u>U</u></button>
+          <span class="toolbar-separator"></span><button type="button" data-block="p">Texto</button><button type="button" data-block="h2">H2</button><button type="button" data-block="h3">H3</button>
+          <span class="toolbar-separator"></span><button type="button" data-command="insertUnorderedList">• Lista</button><button type="button" data-command="insertOrderedList">1. Lista</button>
+          <span class="toolbar-separator"></span><button type="button" data-align="left">⇤</button><button type="button" data-align="center">↔</button><button type="button" data-align="right">⇥</button><button type="button" data-align="justify">☰</button>
+          <span class="toolbar-separator"></span><button type="button" id="insertLink">Link</button><button type="button" id="insertContentImage">Imagem</button><button type="button" data-command="removeFormat">Limpar</button>
         </div>
+        <div id="contentEditor" class="rich-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Conteúdo da notícia" data-placeholder="Escreva o conteúdo completo da notícia"></div>
+        <textarea id="content" aria-hidden="true" tabindex="-1"></textarea>
+        <div class="character-counter" id="contentCounter" aria-live="polite">0 caracteres escritos</div>
+        <div class="help">Selecciona o texto e usa as ferramentas. Para inserir imagens no corpo, utiliza um endereço HTTPS. A formatação será apresentada na notícia publicada.</div>
       </div>
 
       <div class="field">
@@ -430,8 +434,8 @@ async function loadArticle() {
   document.getElementById("summary").value =
     originalArticle.summary || "";
 
-  document.getElementById("content").value =
-    originalArticle.content || "";
+  document.getElementById("content").value = originalArticle.content || "";
+  document.getElementById("contentEditor").innerHTML = originalArticle.content || "";
 
   document.getElementById("related_url").value =
     originalArticle.related_url || "";
@@ -475,7 +479,7 @@ async function loadArticle() {
 function updateCharacterCounters() {
   const title = document.getElementById("title");
   const summary = document.getElementById("summary");
-  const content = document.getElementById("content");
+  const content = document.getElementById("contentEditor");
   const update = (id, value, max, recommended, note = "") => {
     const node = document.getElementById(id);
     node.textContent = max
@@ -486,12 +490,17 @@ function updateCharacterCounters() {
   };
   update("titleCounter", title.value, 250, 70, " · recomendado: até 70");
   update("summaryCounter", summary.value, 300, 160, " · recomendado: 150–160");
-  update("contentCounter", content.value, 0, 0);
+  update("contentCounter", content.innerText || "", 0, 0);
 }
 
-["title", "summary", "content"].forEach(id => {
-  document.getElementById(id).addEventListener("input", updateCharacterCounters);
-});
+["title", "summary"].forEach(id => document.getElementById(id).addEventListener("input", updateCharacterCounters));
+const contentEditor = document.getElementById("contentEditor");
+contentEditor.addEventListener("input", () => { document.getElementById("content").value = contentEditor.innerHTML; updateCharacterCounters(); });
+document.querySelectorAll(".editor-toolbar [data-command]").forEach(button => button.addEventListener("click", () => { contentEditor.focus(); document.execCommand(button.dataset.command, false, null); document.getElementById("content").value = contentEditor.innerHTML; updateCharacterCounters(); }));
+document.querySelectorAll(".editor-toolbar [data-block]").forEach(button => button.addEventListener("click", () => { contentEditor.focus(); document.execCommand("formatBlock", false, button.dataset.block); document.getElementById("content").value = contentEditor.innerHTML; updateCharacterCounters(); }));
+document.querySelectorAll(".editor-toolbar [data-align]").forEach(button => button.addEventListener("click", () => { contentEditor.focus(); document.execCommand("justify" + button.dataset.align[0].toUpperCase() + button.dataset.align.slice(1), false, null); document.getElementById("content").value = contentEditor.innerHTML; updateCharacterCounters(); }));
+document.getElementById("insertLink").addEventListener("click", () => { contentEditor.focus(); const url = prompt("Endereço HTTPS do link:"); if (url && /^https:\/\//i.test(url)) document.execCommand("createLink", false, url); document.getElementById("content").value = contentEditor.innerHTML; });
+document.getElementById("insertContentImage").addEventListener("click", () => { contentEditor.focus(); const url = prompt("Endereço HTTPS da imagem:"); if (url && /^https:\/\//i.test(url)) { const caption = prompt("Legenda da imagem (opcional):") || ""; const safeUrl = url.replace(/&/g,"&amp;").replace(/"/g,"&quot;"); const safeCaption = caption.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); document.execCommand("insertHTML", false, '<figure style="text-align:center"><img src="' + safeUrl + '" alt="' + safeCaption + '"><figcaption>' + safeCaption + '</figcaption></figure>'); } document.getElementById("content").value = contentEditor.innerHTML; updateCharacterCounters(); });
 
 function slugify(value) {
   return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
@@ -608,7 +617,7 @@ form.addEventListener("submit", async event => {
     title: document.getElementById("title").value.trim(),
     slug: document.getElementById("slug").value.trim() || slugify(document.getElementById("title").value),
     summary: document.getElementById("summary").value.trim(),
-    content: document.getElementById("content").value.trim(),
+    content: contentEditor.innerHTML.trim(),
     related_url: document.getElementById("related_url").value.trim(),
     author: document.getElementById("author").value.trim() || "Eliseu Raimundo",
     image_url: uploadedImageUrl,
@@ -624,7 +633,8 @@ form.addEventListener("submit", async event => {
       data.image_url = uploadedImageUrl;
     }
 
-    if (!data.title || !data.content) {
+    document.getElementById("content").value = data.content;
+    if (!data.title || !contentEditor.innerText.trim()) {
       throw new Error("O título e o conteúdo são obrigatórios.");
     }
     if (data.title.length > 250 || data.summary.length > 300) {
