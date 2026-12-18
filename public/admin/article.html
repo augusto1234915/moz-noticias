@@ -248,7 +248,7 @@ input:focus,textarea:focus,select:focus{outline:3px solid #0755c91a;border-color
 
       <div class="field">
         <label for="author">Autor / Redacção</label>
-        <input type="text" id="author" maxlength="120" value="Redacção MOZ NOTÍCIAS" placeholder="Nome do autor ou redacção">
+        <input type="text" id="author" maxlength="120" value="Eliseu Raimundo" placeholder="Nome do autor ou redacção">
       </div>
 
       <div class="field">
@@ -439,7 +439,7 @@ async function loadArticle() {
   updateCharacterCounters();
 
   document.getElementById("author").value =
-    originalArticle.author || "Redacção MOZ NOTÍCIAS";
+    "Eliseu Raimundo";
 
   document.getElementById("image_url").value =
     originalArticle.image_url || "";
@@ -610,7 +610,7 @@ form.addEventListener("submit", async event => {
     summary: document.getElementById("summary").value.trim(),
     content: document.getElementById("content").value.trim(),
     related_url: document.getElementById("related_url").value.trim(),
-    author: document.getElementById("author").value.trim() || "Redacção MOZ NOTÍCIAS",
+    author: document.getElementById("author").value.trim() || "Eliseu Raimundo",
     image_url: uploadedImageUrl,
     category_id: document.getElementById("category_id").value || null,
     status: document.getElementById("status").value,
