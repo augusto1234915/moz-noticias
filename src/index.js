@@ -291,6 +291,20 @@ async function ensureEditorialTables(env) {
     views INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (page_path, view_date)
   )`).run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS article_comments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    article_id INTEGER NOT NULL,
+    author_name TEXT NOT NULL DEFAULT 'Anónimo',
+    body TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    ip_hash TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    moderated_at TEXT,
+    FOREIGN KEY(article_id) REFERENCES articles(id) ON DELETE CASCADE
+  )`).run();
+  await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_article_comments_article_status ON article_comments(article_id, status, created_at)").run();
+  await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_article_comments_ip_created ON article_comments(ip_hash, created_at)").run();
+
 }
 
 async function recordPageView(env, pathname, pageType, pageTitle) {
@@ -450,10 +464,51 @@ function renderArticleMarkup(article, canonical, related = [], popular = []) {
         <div class="article-body">${sanitizeArticleHtml(article.content)}</div>
         ${article.related_url ? `<div class="read-also"><strong>Leia também:</strong> <a href="${escapeHTML(article.related_url)}">${escapeHTML(article.related_title || "Leia esta notícia relacionada")}</a></div>` : ""}
         <section class="share-section"><h2>Partilhar esta notícia</h2><p>Utilize as opções de partilha disponíveis no seu dispositivo.</p></section>
-        <section class="author-profile" aria-label="Perfil jornalístico do autor">
-          <img src="/images/eliseu-raimundo.webp" width="88" height="88" loading="lazy" decoding="async" alt="Retrato de Eliseu Raimundo, autor do MOZ NOTÍCIAS" style="width:88px;height:88px;flex:0 0 88px;object-fit:cover;border-radius:50%">
-          <div><h2>Perfil jornalístico</h2><strong>Eliseu Raimundo</strong><p>Autor do MOZ NOTÍCIAS. Assina os artigos publicados neste portal. Para informações, correcções ou contacto editorial, consulte os <a href="/contactos/">contactos</a> e a <a href="/politica-editorial/">política editorial</a>.</p></div>
+        <section class="author-profile" aria-label="Perfil jornalístico do autor" style="display:flex;align-items:center;gap:18px;margin:30px 0 22px;padding:20px;border:1px solid #e5eaf2;border-radius:12px;background:#f8faff;flex-wrap:wrap">
+          <img src="/images/eliseu-raimundo.webp" width="88" height="88" loading="lazy" decoding="async" alt="Retrato de Eliseu Raimundo, autor do MOZ NOTÍCIAS" style="display:block;width:88px;height:88px;min-width:88px;flex:0 0 88px;object-fit:cover;object-position:center;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 8px #10213b20">
+          <div style="flex:1;min-width:180px"><h2 style="margin:0 0 7px;font-size:18px">Perfil jornalístico</h2><strong>Eliseu Raimundo</strong><p style="margin:7px 0 0;line-height:1.6">Autor do MOZ NOTÍCIAS. Assina os artigos publicados neste portal. Para informações, correcções ou contacto editorial, consulte os <a href="/contactos/">contactos</a> e a <a href="/politica-editorial/">política editorial</a>.</p></div>
         </section>
+        <section class="comments-section" aria-labelledby="commentsTitle" style="margin:24px 0 34px;padding:20px;border:1px solid #e5eaf2;border-radius:12px;background:#fff">
+          <h2 id="commentsTitle" style="margin:0 0 8px;font-size:21px">Comentários</h2>
+          <p style="margin:0 0 18px;color:#64748b;font-size:14px">Partilha a tua opinião com respeito. Os comentários são revistos antes de aparecerem no site.</p>
+          <div id="commentsList" aria-live="polite" style="display:grid;gap:12px;margin-bottom:22px"><p style="color:#64748b">A carregar comentários...</p></div>
+          <form id="commentForm" style="display:grid;gap:11px">
+            <label for="commentName" style="font-weight:700;font-size:14px">Nome (opcional)</label>
+            <input id="commentName" maxlength="60" placeholder="O teu nome ou deixa em branco para Anónimo" style="width:100%;padding:12px;border:1px solid #d7dfeb;border-radius:8px;font:inherit">
+            <label for="commentBody" style="font-weight:700;font-size:14px">O teu comentário</label>
+            <textarea id="commentBody" required minlength="2" maxlength="1500" rows="4" placeholder="Escreve aqui o teu comentário..." style="width:100%;padding:12px;border:1px solid #d7dfeb;border-radius:8px;font:inherit;resize:vertical"></textarea>
+            <div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden"><label for="commentWebsite">Não preencher</label><input id="commentWebsite" tabindex="-1" autocomplete="off"></div>
+            <button id="commentSubmit" type="submit" style="justify-self:start;padding:11px 18px;border:0;border-radius:8px;background:#0755c9;color:#fff;font-weight:700;cursor:pointer">Enviar comentário</button>
+            <p id="commentMessage" role="status" aria-live="polite" style="margin:0;font-size:13px;color:#64748b"></p>
+          </form>
+        </section>
+        <script>
+        (() => {
+          const slug = ${JSON.stringify(article.slug)};
+          const list = document.getElementById("commentsList"), form = document.getElementById("commentForm");
+          const message = document.getElementById("commentMessage"), button = document.getElementById("commentSubmit");
+          async function loadComments() {
+            try {
+              const response = await fetch("/api/comments?slug=" + encodeURIComponent(slug), {cache:"no-store"});
+              const data = await response.json();
+              if (!response.ok || !data.success) throw new Error(data.error || "Não foi possível carregar os comentários.");
+              list.replaceChildren();
+              if (!data.comments.length) { const p=document.createElement("p"); p.textContent="Ainda não há comentários aprovados. Sê o primeiro a comentar."; p.style.color="#64748b"; list.append(p); return; }
+              data.comments.forEach(item => { const card=document.createElement("article"); card.style.cssText="padding:13px 15px;border:1px solid #edf0f5;border-radius:9px;background:#f8faff"; const name=document.createElement("strong"); name.textContent=item.author_name || "Anónimo"; const body=document.createElement("p"); body.textContent=item.body || ""; body.style.cssText="margin:7px 0 0;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere"; card.append(name,body); list.append(card); });
+            } catch(error) { list.textContent=error.message; }
+          }
+          form.addEventListener("submit", async event => {
+            event.preventDefault(); button.disabled=true; button.textContent="A enviar..."; message.textContent="";
+            try {
+              const response=await fetch("/api/comments",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({slug,name:document.getElementById("commentName").value,body:document.getElementById("commentBody").value,website:document.getElementById("commentWebsite").value})});
+              const data=await response.json(); if(!response.ok || !data.success) throw new Error(data.error || "Não foi possível enviar o comentário.");
+              form.reset(); message.textContent=data.message || "Comentário enviado para aprovação.";
+            } catch(error) { message.textContent=error.message; }
+            finally { button.disabled=false; button.textContent="Enviar comentário"; }
+          });
+          loadComments();
+        })();
+        </script>
         <section class="related-section"><div class="section-title"><h2>Notícias Relacionadas</h2></div><div class="news-grid">${relatedMarkup || '<div class="empty">Ainda não existem notícias relacionadas.</div>'}</div><p class="latest-cta"><a href="/ultima-hora/">Ver notícias de última hora →</a></p></section>
         <p><a class="back-link" href="${categoryUrl}">Mais notícias de ${escapeHTML(article.category || "Notícias")}</a></p>
       </article>
@@ -815,6 +870,34 @@ async function adminRouter(request, env, url) {
   }
 
   await ensureEditorialTables(env);
+
+
+  // Moderação de comentários, disponível apenas a administradores autenticados.
+  if (path === "/api/admin/comments" && method === "GET") {
+    const status = ["pending", "approved", "rejected", "all"].includes(url.searchParams.get("status")) ? url.searchParams.get("status") : "pending";
+    const rows = await env.DB.prepare(`
+      SELECT cm.id, cm.author_name, cm.body, cm.status, cm.created_at,
+             a.title AS article_title, a.slug AS article_slug, c.slug AS category_slug
+      FROM article_comments cm JOIN articles a ON a.id = cm.article_id
+      LEFT JOIN categories c ON c.id = a.category_id
+      ${status === "all" ? "" : "WHERE cm.status = ?"}
+      ORDER BY CASE cm.status WHEN 'pending' THEN 0 ELSE 1 END, cm.created_at DESC LIMIT 200
+    `).bind(...(status === "all" ? [] : [status])).all();
+    return json({ success: true, comments: rows.results || [] });
+  }
+  const commentAdminMatch = path.match(/^\\/api\\/admin\\/comments\\/(\\d+)$/);
+  if (commentAdminMatch && method === "PATCH") {
+    const data = await bodyJson(request);
+    if (!["approved", "rejected"].includes(data?.status)) return json({ success: false, error: "Estado de moderação inválido." }, 400);
+    const result = await env.DB.prepare("UPDATE article_comments SET status = ?, moderated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(data.status, Number(commentAdminMatch[1])).run();
+    if (!result.meta?.changes) return json({ success: false, error: "Comentário não encontrado." }, 404);
+    return json({ success: true, message: data.status === "approved" ? "Comentário aprovado." : "Comentário rejeitado." });
+  }
+  if (commentAdminMatch && method === "DELETE") {
+    const result = await env.DB.prepare("DELETE FROM article_comments WHERE id = ?").bind(Number(commentAdminMatch[1])).run();
+    if (!result.meta?.changes) return json({ success: false, error: "Comentário não encontrado." }, 404);
+    return json({ success: true });
+  }
 
   // Estatísticas gerais: todas as páginas públicas, não apenas artigos.
   if (path === "/api/admin/stats" && method === "GET") {
@@ -1421,6 +1504,37 @@ export default {
         });
       }
 
+
+      // Comentários públicos: apenas os aprovados.
+      if (url.pathname === "/api/comments" && request.method === "GET") {
+        const slug = String(url.searchParams.get("slug") || "").trim().slice(0, 180);
+        if (!slug) return json({ success: false, error: "Notícia não indicada." }, 400);
+        const article = await findPublishedArticle(env, slug);
+        if (!article) return json({ success: false, error: "Notícia não encontrada." }, 404);
+        const rows = await env.DB.prepare("SELECT author_name, body, created_at FROM article_comments WHERE article_id = ? AND status = 'approved' ORDER BY created_at ASC LIMIT 100").bind(article.id).all();
+        return json({ success: true, comments: rows.results || [] });
+      }
+      // Todos os comentários ficam pendentes até aprovação editorial.
+      if (url.pathname === "/api/comments" && request.method === "POST") {
+        if (!sameOrigin(request)) return json({ success: false, error: "Origem não autorizada." }, 403);
+        const data = await bodyJson(request);
+        if (!data || typeof data !== "object") return json({ success: false, error: "Dados inválidos." }, 400);
+        if (String(data.website || "").trim()) return json({ success: true, message: "Comentário recebido para análise." }, 202);
+        const slug = String(data.slug || "").trim().slice(0, 180);
+        const body = String(data.body || "").trim();
+        const author = String(data.name || "").trim().slice(0, 60) || "Anónimo";
+        if (!slug || body.length < 2 || body.length > 1500) return json({ success: false, error: "Escreve um comentário entre 2 e 1.500 caracteres." }, 400);
+        const article = await findPublishedArticle(env, slug);
+        if (!article) return json({ success: false, error: "Notícia não encontrada." }, 404);
+        const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+        const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(env.ADMIN_SETUP_SECRET) + ":" + ip));
+        const ipHash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+        const recent = await env.DB.prepare("SELECT COUNT(*) AS total FROM article_comments WHERE ip_hash = ? AND created_at >= datetime('now', '-10 minutes')").bind(ipHash).first();
+        if ((recent?.total || 0) >= 3) return json({ success: false, error: "Atingiste o limite temporário. Tenta novamente mais tarde." }, 429);
+        await env.DB.prepare("INSERT INTO article_comments (article_id, author_name, body, status, ip_hash) VALUES (?, ?, ?, 'pending', ?)").bind(article.id, author, body, ipHash).run();
+        return json({ success: true, message: "Comentário recebido. Será publicado depois da aprovação da equipa editorial." }, 201);
+      }
+
       // Lista pública: apenas notícias publicadas.
       if (url.pathname === "/api/articles" && request.method === "GET") {
         const result = await env.DB.prepare(`
@@ -1540,7 +1654,8 @@ export default {
         "/admin/index.html": "/admin/index.html",
         "/admin/articles.html": "/admin/articles.html",
         "/admin/article.html": "/admin/article.html",
-        "/admin/categories.html": "/admin/categories.html"
+        "/admin/categories.html": "/admin/categories.html",
+        "/admin/comments.html": "/admin/comments.html"
       };
       const adminAssetPath = adminPages[url.pathname];
       if (adminAssetPath && (request.method === "GET" || request.method === "HEAD")) {
