@@ -61,10 +61,6 @@ header{
   letter-spacing:-1px;
 }
 .logo span{color:var(--dark)}
-.brand-lockup{display:flex;align-items:center;gap:13px}
-.brand-mark{width:58px;height:58px;object-fit:contain;display:block}
-.brand-copy{min-width:0}
-@media(max-width:520px){.brand-mark{width:46px;height:46px}.brand-lockup{gap:10px}}
 .tagline{
   font-size:11px;
   color:var(--muted);
@@ -484,13 +480,10 @@ img{max-width:100%;height:auto}
 
 <header>
   <div class="header-inner">
-    <a href="/" class="brand-lockup" aria-label="MOZ NOTÍCIAS — página inicial">
-      <img class="brand-mark" src="/images/moz-noticias-mark.webp" width="58" height="58" alt="Símbolo oficial da marca MOZ NOTÍCIAS">
-      <span class="brand-copy">
-        <span class="logo">MOZ <span>NOTÍCIAS</span></span>
-        <span class="tagline" style="display:block">A informação que importa.</span>
-      </span>
-    </a>
+    <div>
+      <a href="/" class="logo">MOZ <span>NOTÍCIAS</span></a>
+      <div class="tagline">A informação que importa.</div>
+    </div>
   </div>
 </header>
 
