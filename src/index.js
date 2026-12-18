@@ -1049,7 +1049,7 @@ async function adminRouter(request, env, url) {
       content,
       image || null,
       categoryId,
-      String(data.author || "Redacção MOZ NOTÍCIAS").trim().slice(0, 120),
+      String(data.author || "Eliseu Raimundo").trim().slice(0, 120),
       status,
       String(data.meta_title || title).slice(0, 250),
       String(data.meta_description || summary).slice(0, 320),
