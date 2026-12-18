@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-MZ">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Moderação de comentários | MOZ NOTÍCIAS</title>
+<style>
+:root{--navy:#10213b;--blue:#0755c9;--bg:#f3f6fb;--muted:#718096;--line:#e5eaf2}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--navy);font-family:Arial,Helvetica,sans-serif}
+.layout{display:flex;min-height:100vh}.sidebar{width:235px;background:linear-gradient(180deg,#0d1d36,#142d50);color:#fff;padding:24px 16px;flex-shrink:0}
+.brand{font-size:22px;font-weight:800;margin:5px 8px 35px}.brand span{color:#54a2ff}
+nav a{display:flex;gap:11px;color:#cbd5e1;text-decoration:none;padding:12px;border-radius:8px;font-size:14px;margin:4px 0}nav a:hover,nav a.active{background:var(--blue);color:white}
+main{flex:1;min-width:0}.top{background:#fff;border-bottom:1px solid var(--line);padding:18px 28px;display:flex;justify-content:space-between;gap:12px;align-items:center}
+.content{max-width:1150px;margin:auto;padding:30px}.heading{display:flex;justify-content:space-between;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:20px}
+h1{font-size:25px;margin:0 0 6px}.sub{font-size:14px;color:var(--muted)}
+.panel{background:#fff;border:1px solid var(--line);border-radius:13px;overflow:hidden}
+.toolbar{padding:16px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+select,button{font:inherit;border-radius:8px;padding:10px 13px}select{border:1px solid #d7dfeb;background:white;color:var(--navy)}
+button{border:0;background:var(--blue);color:white;font-weight:700;cursor:pointer}button.secondary{background:#64748b}button.danger{background:#b42318}button:disabled{opacity:.55;cursor:wait}
+#message{padding:15px 18px;color:var(--muted);font-size:13px}
+.comment{padding:18px;border-bottom:1px solid #edf0f5}.comment:last-child{border-bottom:0}
+.meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.meta strong{color:var(--navy)}.article{font-size:13px;margin:8px 0;color:var(--blue);font-weight:700}
+.body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;margin:10px 0 14px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}.empty{padding:38px 20px;text-align:center;color:var(--muted)}
+@media(max-width:760px){.sidebar{width:65px;padding:18px 6px}.brand{font-size:0;text-align:center;margin:5px 0 28px}.brand span{font-size:20px}nav a{font-size:0;justify-content:center;padding:13px 5px}nav a span{font-size:18px}.content{padding:20px 12px}.top{padding:15px}.comment{padding:14px}}
+</style>
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar"><div class="brand">MOZ <span>NOTÍCIAS</span></div>
+<nav><a href="/admin/"><span>▦</span> Painel</a><a href="/admin/articles.html"><span>▤</span> Notícias</a><a href="/admin/article.html"><span>＋</span> Nova notícia</a><a class="active" href="/admin/comments.html"><span>▣</span> Comentários</a><a href="/admin/categories.html"><span>▧</span> Categorias</a></nav>
+</aside>
+<main><header class="top"><strong>MOZ NOTÍCIAS · Moderação de comentários</strong><a href="/admin/" style="color:#0755c9;text-decoration:none;font-size:13px;font-weight:bold">Voltar ao painel</a></header>
+<section class="content"><div class="heading"><div><h1>Comentários</h1><div class="sub">Revê os comentários enviados pelos leitores antes de os publicar.</div></div></div>
+<div class="panel"><div class="toolbar"><label for="status">Mostrar:</label><select id="status"><option value="pending">Pendentes</option><option value="approved">Aprovados</option><option value="rejected">Rejeitados</option><option value="all">Todos</option></select><button id="refresh" class="secondary" type="button">Actualizar</button></div><div id="message">A verificar sessão...</div><div id="comments"></div></div>
+</section></main></div>
+<script>
+const list=document.getElementById("comments"),message=document.getElementById("message"),filter=document.getElementById("status");
+function el(tag,text,cls){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node}
+async function checkSession(){const r=await fetch("/api/admin/me",{credentials:"same-origin",cache:"no-store"});if(!r.ok){location.href="/admin/";return false}return true}
+async function moderate(id,status){try{const r=await fetch("/api/admin/comments/"+id,{method:"PATCH",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({status})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Não foi possível actualizar.");await load()}catch(e){alert(e.message)}}
+async function removeComment(id){if(!confirm("Eliminar definitivamente este comentário?"))return;try{const r=await fetch("/api/admin/comments/"+id,{method:"DELETE",credentials:"same-origin"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Não foi possível eliminar.");await load()}catch(e){alert(e.message)}}
+async function load(){message.textContent="A carregar comentários...";list.replaceChildren();try{if(!await checkSession())return;const r=await fetch("/api/admin/comments?status="+encodeURIComponent(filter.value),{credentials:"same-origin",cache:"no-store"});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||"Não foi possível carregar comentários.");const items=d.comments||[];message.textContent=items.length+" comentário(s).";if(!items.length){list.append(el("div","Não existem comentários nesta categoria.","empty"));return}items.forEach(c=>{const card=el("article",undefined,"comment");const meta=el("div",undefined,"meta");meta.append(el("strong",c.author_name||"Anónimo"),el("span","·"),el("span",c.created_at||""));card.append(meta);const article=el("div",c.article_title||"Notícia","article");if(c.article_slug){const a=el("a","Ver notícia");a.href="/"+(c.category_slug||"noticias")+"/"+c.article_slug+"/";a.target="_blank";a.rel="noopener";a.style.cssText="margin-left:9px;color:#0755c9";article.append(a)}card.append(article,el("p",c.body||"","body"));const actions=el("div",undefined,"actions");if(c.status!=="approved"){const approve=el("button","Aprovar");approve.addEventListener("click",()=>moderate(c.id,"approved"));actions.append(approve)}if(c.status!=="rejected"){const reject=el("button","Rejeitar","secondary");reject.addEventListener("click",()=>moderate(c.id,"rejected"));actions.append(reject)}const del=el("button","Eliminar","danger");del.addEventListener("click",()=>removeComment(c.id));actions.append(del);card.append(actions);list.append(card)})}catch(e){message.textContent=e.message}}
+filter.addEventListener("change",load);document.getElementById("refresh").addEventListener("click",load);load();
+</script></body></html>
