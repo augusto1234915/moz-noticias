@@ -380,7 +380,7 @@ body{background:#f1f5fb}
         <div class="panel" style="margin-bottom:22px" id="statisticsPanel">
           <div class="panel-head">Estatísticas de audiência</div>
           <div class="stats-toolbar">
-            <span class="subtitle">Visualizações reais de artigos</span>
+            <span class="subtitle">Visualizações de todas as páginas públicas</span>
             <label for="statsPeriod">Período
               <select id="statsPeriod">
                 <option value="7">Últimos 7 dias</option>
@@ -396,6 +396,10 @@ body{background:#f1f5fb}
           </div>
           <div class="panel-head">Evolução diária</div>
           <div class="stats-chart" id="statsChart"><div class="empty">A carregar estatísticas...</div></div>
+          <div class="panel-head">Visualizações por tipo de página</div>
+          <div class="stats-list" id="pageTypes"><div class="empty">A carregar...</div></div>
+          <div class="panel-head">Páginas mais visitadas</div>
+          <div class="stats-list" id="topPages"><div class="empty">A carregar...</div></div>
           <div class="panel-head">Notícias mais lidas</div>
           <div class="stats-list" id="topArticles"><div class="empty">A carregar...</div></div>
           <div class="stats-note" id="statsNote">O histórico de visualizações já existente será preservado.</div>
@@ -601,6 +605,8 @@ async function carregarEstatisticas(){
   const period = document.getElementById("statsPeriod")?.value || "30";
   const chart = document.getElementById("statsChart");
   const top = document.getElementById("topArticles");
+  const pageTypes = document.getElementById("pageTypes");
+  const topPages = document.getElementById("topPages");
   try{
     const response = await fetch("/api/admin/stats?period=" + encodeURIComponent(period), {
       cache:"no-store", credentials:"same-origin"
@@ -621,6 +627,13 @@ async function carregarEstatisticas(){
       const height = Math.max(3, Math.round(value / max * 125));
       return '<div class="stats-day" title="' + escapeHTML(item.day) + ': ' + formatarNumero(value) + ' visualizações"><div class="stats-bar" style="height:' + height + 'px"></div><small>' + escapeHTML(String(item.day).slice(5)) + '</small></div>';
     }).join("") : '<div class="empty">Ainda não há dados diários para este período.</div>';
+    const typeNames = {home:"Página inicial",article:"Notícias",category:"Categorias",archive:"Arquivo Última Hora",institutional:"Páginas institucionais",page:"Outras páginas"};
+    pageTypes.innerHTML = (Array.isArray(data.pageTypes) && data.pageTypes.length) ? data.pageTypes.map(item =>
+      '<div class="stats-row"><span>' + escapeHTML(typeNames[item.type] || item.type) + '</span><span class="stats-value">' + formatarNumero(item.views) + '</span></div>'
+    ).join("") : '<div class="empty">Ainda não há dados.</div>';
+    topPages.innerHTML = (Array.isArray(data.topPages) && data.topPages.length) ? data.topPages.map((item,index) =>
+      '<div class="stats-row"><span>' + (index+1) + '. <a href="' + escapeHTML(item.path) + '" target="_blank" rel="noopener">' + escapeHTML(item.title || item.path) + '</a><small style="display:block;color:#64748b">' + escapeHTML(item.path) + '</small></span><span class="stats-value">' + formatarNumero(item.views) + '</span></div>'
+    ).join("") : '<div class="empty">Ainda não há páginas contabilizadas.</div>';
     const items = Array.isArray(data.topArticles) ? data.topArticles : [];
     top.innerHTML = items.length ? items.map((item,index) =>
       '<div class="stats-row"><span>' + (index+1) + '. <a href="/' + encodeURIComponent(item.category_slug || "noticias") + '/' + encodeURIComponent(item.slug) + '/" target="_blank" rel="noopener">' + escapeHTML(item.title) + '</a></span><span class="stats-value">' + formatarNumero(item.views) + '</span></div>'
@@ -629,6 +642,8 @@ async function carregarEstatisticas(){
   }catch(error){
     chart.innerHTML = '<div class="empty">' + escapeHTML(error.message) + '</div>';
     top.innerHTML = "";
+    if(pageTypes) pageTypes.innerHTML = "";
+    if(topPages) topPages.innerHTML = "";
   }
 }
 
