@@ -1496,8 +1496,7 @@ export default {
       }
 
       if (url.pathname === "/" && (request.method === "GET" || request.method === "HEAD")) {
-        if (request.method === "GET" && isLikelyHumanRequest(request)) await recordPageView(env, "/", "home", "Página inicial");
-        // Com html_handling: "none", pedir explicitamente o ficheiro index.html."
+        // A visita à página inicial é registada depois de confirmar que o HTML foi carregado.
         const indexUrl = new URL("/index.html", url.origin);
         const indexRequest = new Request(indexUrl.toString(), request);
         const response = await env.ASSETS.fetch(indexRequest);
@@ -1514,6 +1513,7 @@ export default {
           });
         }
 
+        if (request.method === "GET" && isLikelyHumanRequest(request)) await recordPageView(env, "/", "home", "Página inicial");
         let html = await response.text();
         html = injectSeo(html, {
           title: "MOZ NOTÍCIAS | Informação de Moçambique e do Mundo",
