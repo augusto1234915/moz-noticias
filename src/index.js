@@ -608,7 +608,8 @@ async function renderCategoryPage(request, env, category, articles, pagination =
   let html = await response.text();
   const cards = articles.map((article) => {
     const href = articlePermalink(article, origin);
-    return `<article class="news-card"><a href="${href}">${article.image_url ? `<img class="news-image" src="${escapeHTML(article.image_url)}" alt="${escapeHTML(article.title)}" loading="lazy" decoding="async">` : ""}<div class="news-content"><span class="category">${escapeHTML(article.category || category.name)}</span><h3>${escapeHTML(article.title)}</h3><p>${escapeHTML(article.summary || "")}</p></div></a></article>`;
+    const thumbnailUrl = article.image_url && article.image_url.startsWith("https://www.moznoticias.com/media/articles/") ? article.image_url.replace(/\.[^.]+$/, "-640.webp") : article.image_url;
+    return `<article class="news-card"><a href="${href}">${article.image_url ? `<img class="news-image" src="${escapeHTML(thumbnailUrl)}" onerror="this.onerror=null;this.src='${escapeHTML(article.image_url)}'" alt="${escapeHTML(article.title)}" loading="lazy" decoding="async">` : ""}<div class="news-content"><span class="category">${escapeHTML(article.category || category.name)}</span><h3>${escapeHTML(article.title)}</h3><p>${escapeHTML(article.summary || "")}</p></div></a></article>`;
   }).join("");
   const pageLinks = [];
   const first = Math.max(1, page - 3);
@@ -955,7 +956,17 @@ async function adminRouter(request, env, url) {
       httpMetadata: { contentType: file.type, cacheControl: "public, max-age=31536000, immutable" },
       customMetadata: { originalName: String(file.name || "imagem").slice(0, 120) }
     });
-    return json({ success: true, image_url: `https://www.moznoticias.com/media/${key}`, key }, 201);
+    const thumbnail = form.get("thumbnail");
+    let thumbnail_url = null;
+    if (thumbnail instanceof File && thumbnail.type === "image/webp" && thumbnail.size > 0 && thumbnail.size <= 2 * 1024 * 1024) {
+      const thumbnailKey = key.replace(/\.[^.]+$/, "-640.webp");
+      await env.MEDIA.put(thumbnailKey, thumbnail.stream(), {
+        httpMetadata: { contentType: "image/webp", cacheControl: "public, max-age=31536000, immutable" },
+        customMetadata: { derivative: "640px" }
+      });
+      thumbnail_url = `https://www.moznoticias.com/media/${thumbnailKey}`;
+    }
+    return json({ success: true, image_url: `https://www.moznoticias.com/media/${key}`, thumbnail_url, key }, 201);
   }
 
   // Listar notícias
