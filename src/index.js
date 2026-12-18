@@ -400,7 +400,7 @@ function sanitizeArticleHtml(input) {
       while ((match = attrPattern.exec(rawAttrs))) {
         const name = match[1].toLowerCase();
         const value = match[2] ?? match[3] ?? match[4] ?? "";
-        if (name === "href" && tag === "a" && /^(https:\/\/|mailto:|\/)/i.test(value)) attrs.push('href="' + escapeHTML(value) + '" rel="nofollow noopener"');
+        if (name === "href" && tag === "a" && /^(https:\/\/|mailto:|\/)/i.test(value)) attrs.push('href="' + escapeHTML(value) + '" target="_blank" rel="nofollow noopener noreferrer"');
         if (name === "src" && tag === "img" && /^https:\/\//i.test(value)) attrs.push('src="' + escapeHTML(value) + '" loading="lazy" decoding="async"');
         if (["alt","title"].includes(name) && ["img","a"].includes(tag)) attrs.push(name + '="' + escapeHTML(value) + '"');
         if (["width","height"].includes(name) && tag === "img" && /^\d{1,4}$/.test(value)) attrs.push(name + '="' + value + '"');
