@@ -637,7 +637,7 @@ function leadCard(article, main = false){
   const href = `/${encodeURIComponent(article.category_slug || normalizeCategory(article.category))}/${encodeURIComponent(article.slug)}/`;
   const image = article.image_url ? `<img src="${escapeHTML(article.image_url)}" width="${main ? 1200 : 640}" height="${main ? 675 : 480}" alt="${escapeHTML(article.title)}" loading="${main ? "eager" : "lazy"}" decoding="async" ${main ? 'fetchpriority="high"':""}>` : "";
   if(main){
-    return `<a class="lead-main" href="${href}">${image}<div class="lead-copy"><span class="lead-kicker">EM DESTAQUE</span><h1>${escapeHTML(article.title)}</h1><p>${escapeHTML(article.summary || "")}</p></div></a>`;
+    return `<a class="lead-main" href="${href}" aria-label="Ler: ${escapeHTML(article.title)}">${image}<div class="lead-copy"><span class="lead-kicker">EM DESTAQUE</span><h1>${escapeHTML(article.title)}</h1></div></a>`;
   }
   return `<a class="lead-small" href="${href}">${image}<div class="lead-small-copy"><span class="category">${escapeHTML(categoryName(article))}</span><h2>${escapeHTML(article.title)}</h2><time>${escapeHTML(formatDate(article.published_at))}</time></div></a>`;
 }
