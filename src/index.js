@@ -465,7 +465,6 @@ function renderArticleMarkup(article, canonical, related = [], popular = []) {
         ${article.related_url ? `<div class="read-also"><strong>Leia também:</strong> <a href="${escapeHTML(article.related_url)}">${escapeHTML(article.related_title || "Leia esta notícia relacionada")}</a></div>` : ""}
         <section class="share-section"><h2>Partilhar esta notícia</h2><p>Utilize as opções de partilha disponíveis no seu dispositivo.</p></section>
         <section class="author-profile" aria-label="Perfil jornalístico do autor" style="display:flex;align-items:center;gap:18px;margin:30px 0 22px;padding:20px;border:1px solid #e5eaf2;border-radius:12px;background:#f8faff;flex-wrap:wrap">
-          <img src="/images/eliseu-raimundo.webp" width="88" height="88" loading="lazy" decoding="async" alt="Retrato de Eliseu Raimundo, autor do MOZ NOTÍCIAS" style="display:block;width:88px;height:88px;min-width:88px;flex:0 0 88px;object-fit:cover;object-position:center;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 8px #10213b20">
           <div style="flex:1;min-width:180px"><h2 style="margin:0 0 7px;font-size:18px">Perfil jornalístico</h2><strong>Eliseu Raimundo</strong><p style="margin:7px 0 0;line-height:1.6">Autor do MOZ NOTÍCIAS. Assina os artigos publicados neste portal. Para informações, correcções ou contacto editorial, consulte os <a href="/contactos/">contactos</a> e a <a href="/politica-editorial/">política editorial</a>.</p></div>
         </section>
         <section class="comments-section" aria-labelledby="commentsTitle" style="margin:24px 0 34px;padding:20px;border:1px solid #e5eaf2;border-radius:12px;background:#fff">
@@ -566,7 +565,6 @@ async function renderArticlePage(request, env, article) {
         author: {
           "@type": "Person",
           name: "Eliseu Raimundo",
-          image: canonicalBase + "/images/eliseu-raimundo.webp",
           worksFor: { "@type": "NewsMediaOrganization", name: "MOZ NOTÍCIAS", url: canonicalBase + "/" }
         },
         publisher: {
