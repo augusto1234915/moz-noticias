@@ -839,7 +839,7 @@ async function loadArticle(slug){
         ${article.summary
           ? `<div class="article-summary">${escapeHTML(article.summary)}</div>`
           : ""}
-     <div class="article-body">${escapeHTML(article.content)}</div>
+     <div class="article-body">${article.content || ""}</div>
         ${article.related_url ? `<div class="read-also"><strong>Leia também</strong><a href="${escapeHTML(article.related_url)}">${escapeHTML(article.related_title || "Leia esta outra publicação")}</a></div>` : ""}
         <section class="share-section" aria-label="Partilhar esta notícia">
           <h2>Partilhar esta notícia</h2>
