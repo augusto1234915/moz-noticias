@@ -571,7 +571,7 @@ async function optimizeImageForUpload(file) {
   if (!file || !file.type.startsWith("image/") || typeof createImageBitmap !== "function") return file;
   try {
     const bitmap = await createImageBitmap(file);
-    const maxWidth = 1600, maxHeight = 1200;
+    const maxWidth = 1200, maxHeight = 1200;
     const scale = Math.min(1, maxWidth / bitmap.width, maxHeight / bitmap.height);
     const width = Math.max(1, Math.round(bitmap.width * scale));
     const height = Math.max(1, Math.round(bitmap.height * scale));
@@ -581,11 +581,31 @@ async function optimizeImageForUpload(file) {
     if (!context) { bitmap.close?.(); return file; }
     context.drawImage(bitmap, 0, 0, width, height);
     bitmap.close?.();
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/webp", 0.82));
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/webp", 0.76));
     if (!blob || blob.size >= file.size) return file;
     const baseName = (file.name.includes(".") ? file.name.slice(0, file.name.lastIndexOf(".")) : file.name) || "imagem";
     return new File([blob], baseName + ".webp", { type: "image/webp", lastModified: Date.now() });
   } catch { return file; }
+}
+
+async function createThumbnailForUpload(file) {
+  if (!file || typeof createImageBitmap !== "function") return null;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 640 / bitmap.width);
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    if (!context) { bitmap.close?.(); return null; }
+    context.drawImage(bitmap, 0, 0, width, height);
+    bitmap.close?.();
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/webp", 0.78));
+    if (!blob) return null;
+    return new File([blob], "thumbnail-640.webp", { type: "image/webp", lastModified: Date.now() });
+  } catch { return null; }
 }
 
 async function uploadSelectedImage() {
@@ -593,15 +613,17 @@ async function uploadSelectedImage() {
   const status = document.getElementById("uploadStatus");
   status.textContent = "A optimizar a imagem para carregamento mais rápido...";
   const optimizedFile = await optimizeImageForUpload(selectedImageFile);
+  const thumbnailFile = await createThumbnailForUpload(optimizedFile);
   const formData = new FormData();
   formData.append("image", optimizedFile);
+  if (thumbnailFile) formData.append("thumbnail", thumbnailFile);
   const response = await fetch(API + "/upload-image", {
     method: "POST", credentials: "same-origin", body: formData
   });
   const data = await response.json().catch(() => ({}));
   if (response.status === 401 || response.status === 403) { window.location.href = "/admin/"; throw new Error("Sessão expirada. Entre novamente."); }
   if (!response.ok || !data.success || !data.image_url) throw new Error(data.error || "Não foi possível carregar a imagem.");
-  status.textContent = optimizedFile === selectedImageFile ? "Imagem carregada sem conversão." : "Imagem optimizada para WebP: " + (selectedImageFile.size / 1024 / 1024).toFixed(2) + " MB → " + (optimizedFile.size / 1024 / 1024).toFixed(2) + " MB.";
+  status.textContent = (optimizedFile === selectedImageFile ? "Imagem original mantida." : "Imagem optimizada para WebP: " + (selectedImageFile.size / 1024 / 1024).toFixed(2) + " MB → " + (optimizedFile.size / 1024 / 1024).toFixed(2) + " MB.") + (thumbnailFile ? " Miniatura de 640 px criada." : " Miniatura não disponível neste navegador.");
   document.getElementById("image_url").value = data.image_url;
   selectedImageFile = null;
   return data.image_url;
