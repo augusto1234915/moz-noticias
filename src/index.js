@@ -322,19 +322,21 @@ async function recordPageView(env, pathname, pageType, pageTitle) {
   const path = String(pathname || "/").split("?")[0].slice(0, 500) || "/";
   const type = String(pageType || "page").slice(0, 40);
   const title = String(pageTitle || path).slice(0, 250);
-  await env.DB.prepare(`INSERT INTO page_stats (page_path, page_type, page_title, views)
-    VALUES (?, ?, ?, 1)
-    ON CONFLICT(page_path) DO UPDATE SET
-      page_type = excluded.page_type,
-      page_title = excluded.page_title,
-      views = page_stats.views + 1,
-      updated_at = CURRENT_TIMESTAMP`).bind(path, type, title).run();
-  await env.DB.prepare(`INSERT INTO page_daily_stats (page_path, view_date, page_type, page_title, views)
-    VALUES (?, date('now'), ?, ?, 1)
-    ON CONFLICT(page_path, view_date) DO UPDATE SET
-      page_type = excluded.page_type,
-      page_title = excluded.page_title,
-      views = page_daily_stats.views + 1`).bind(path, type, title).run();
+  await Promise.all([
+    env.DB.prepare(`INSERT INTO page_stats (page_path, page_type, page_title, views)
+      VALUES (?, ?, ?, 1)
+      ON CONFLICT(page_path) DO UPDATE SET
+        page_type = excluded.page_type,
+        page_title = excluded.page_title,
+        views = page_stats.views + 1,
+        updated_at = CURRENT_TIMESTAMP`).bind(path, type, title).run(),
+    env.DB.prepare(`INSERT INTO page_daily_stats (page_path, view_date, page_type, page_title, views)
+      VALUES (?, date('now'), ?, ?, 1)
+      ON CONFLICT(page_path, view_date) DO UPDATE SET
+        page_type = excluded.page_type,
+        page_title = excluded.page_title,
+        views = page_daily_stats.views + 1`).bind(path, type, title).run()
+  ]);
 }
 
 function normalizeRelatedArticleUrl(value) {
