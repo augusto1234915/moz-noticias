@@ -507,6 +507,7 @@ function renderArticleMarkup(article, canonical, related = [], popular = []) {
         })();
         </script>
         <section class="author-profile" aria-label="Perfil jornalístico do autor" style="display:flex;align-items:center;gap:18px;margin:30px 0 22px;padding:20px;border:1px solid #e5eaf2;border-radius:12px;background:#f8faff;flex-wrap:wrap">
+          <div aria-hidden="true" style="width:54px;height:54px;flex:0 0 54px;border-radius:50%;display:grid;place-items:center;background:#e6efff;color:#0755c9;font-size:22px;font-weight:900">E</div>
           <div style="flex:1;min-width:180px"><h2 style="margin:0 0 7px;font-size:18px">Perfil jornalístico</h2><strong>Eliseu Raimundo</strong><p style="margin:7px 0 0;line-height:1.6">Autor do MOZ NOTÍCIAS. Assina os artigos publicados neste portal. Para informações, correcções ou contacto editorial, consulte os <a href="/contactos/">contactos</a> e a <a href="/politica-editorial/">política editorial</a>.</p></div>
         </section>
         <section class="comments-section" aria-labelledby="commentsTitle" style="margin:24px 0 34px;padding:20px;border:1px solid #e5eaf2;border-radius:12px;background:#fff">
