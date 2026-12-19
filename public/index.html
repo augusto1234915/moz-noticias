@@ -66,9 +66,14 @@ header{
   color:var(--muted);
   margin-top:4px;
 }
-nav{
+body > nav{
   background:var(--blue);
   color:#fff;
+}
+.article-page nav[aria-label="Breadcrumb"]{
+  background:transparent;
+  color:var(--muted);
+  box-shadow:none;
 }
 .nav-inner{
   max-width:1200px;
@@ -382,7 +387,7 @@ body{background:#f2f5fa}
 .header-inner{padding-top:22px;padding-bottom:22px}
 .logo{font-size:30px;letter-spacing:-1.4px}
 .tagline{font-size:12px;letter-spacing:.2px}
-nav{box-shadow:0 5px 18px #10213b18}
+body > nav{box-shadow:0 5px 18px #10213b18}
 .nav-inner a{transition:background .18s}
 .breaking{margin-top:20px}
 .breaking-inner{border-radius:10px;box-shadow:0 5px 20px #10213b08;padding:11px 14px}
