@@ -481,7 +481,31 @@ function renderArticleMarkup(article, canonical, related = [], popular = []) {
         ${article.summary ? `<div class="article-summary">${escapeHTML(article.summary)}</div>` : ""}
         <div class="article-body">${sanitizeArticleHtml(article.content)}</div>
         ${article.related_url ? `<div class="read-also"><strong>Leia também:</strong> <a href="${escapeHTML(article.related_url)}">${escapeHTML(article.related_title || "Leia esta notícia relacionada")}</a></div>` : ""}
-        <section class="share-section"><h2>Partilhar esta notícia</h2><p>Utilize as opções de partilha disponíveis no seu dispositivo.</p></section>
+        <section class="share-section" aria-label="Partilhar notícia">
+          <h2>Partilhar esta notícia</h2>
+          <div class="share-actions">
+            <a href="https://wa.me/?text=${encodeURIComponent(article.title + " " + canonical)}" target="_blank" rel="noopener noreferrer" aria-label="Partilhar no WhatsApp">WhatsApp</a>
+            <a href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(canonical)}" target="_blank" rel="noopener noreferrer" aria-label="Partilhar no Facebook">Facebook</a>
+            <a href="https://t.me/share/url?url=${encodeURIComponent(canonical)}&text=${encodeURIComponent(article.title)}" target="_blank" rel="noopener noreferrer" aria-label="Partilhar no Telegram">Telegram</a>
+            <button type="button" id="copyArticleLink">Copiar ligação</button>
+          </div>
+          <p id="shareStatus" role="status" aria-live="polite"></p>
+        </section>
+        <script>
+        (() => {
+          const button = document.getElementById("copyArticleLink");
+          const status = document.getElementById("shareStatus");
+          if (!button || !status) return;
+          button.addEventListener("click", async () => {
+            try {
+              await navigator.clipboard.writeText(${JSON.stringify(canonical)});
+              status.textContent = "Ligação copiada com sucesso.";
+            } catch (error) {
+              status.textContent = "Não foi possível copiar automaticamente. Copie o endereço desta página.";
+            }
+          });
+        })();
+        </script>
         <section class="author-profile" aria-label="Perfil jornalístico do autor" style="display:flex;align-items:center;gap:18px;margin:30px 0 22px;padding:20px;border:1px solid #e5eaf2;border-radius:12px;background:#f8faff;flex-wrap:wrap">
           <div style="flex:1;min-width:180px"><h2 style="margin:0 0 7px;font-size:18px">Perfil jornalístico</h2><strong>Eliseu Raimundo</strong><p style="margin:7px 0 0;line-height:1.6">Autor do MOZ NOTÍCIAS. Assina os artigos publicados neste portal. Para informações, correcções ou contacto editorial, consulte os <a href="/contactos/">contactos</a> e a <a href="/politica-editorial/">política editorial</a>.</p></div>
         </section>
