@@ -515,7 +515,7 @@ img{max-width:100%;height:auto}
   <div id="homeView">
     <section id="leadSection" class="lead-section" aria-label="Notícia em destaque">
       <div id="leadNews" class="lead-layout">
-        <div class="loading">A preparar destaques...</div>
+        <!-- MOZ_SSR_LEAD -->
       </div>
     </section>
 
@@ -525,7 +525,7 @@ img{max-width:100%;height:auto}
         <a href="/ultima-hora/">VER TODAS</a>
       </div>
       <div class="news-grid" id="latestNews">
-        <div class="loading">A carregar notícias...</div>
+        <!-- MOZ_SSR_LATEST -->
       </div>
     </section>
 
@@ -535,7 +535,7 @@ img{max-width:100%;height:auto}
         <a href="/desporto/">VER MAIS</a>
       </div>
       <div class="news-grid" id="sportsNews">
-        <div class="loading">A carregar...</div>
+        <!-- MOZ_SSR_SPORTS -->
       </div>
     </section>
 
@@ -545,11 +545,11 @@ img{max-width:100%;height:auto}
         <a href="/emprego/">VER MAIS</a>
       </div>
       <div class="news-grid" id="jobsNews">
-        <div class="loading">A carregar...</div>
+        <!-- MOZ_SSR_JOBS -->
       </div>
     </section>
 
-    <div id="categoryBands"></div>
+    <div id="categoryBands"><!-- MOZ_SSR_CATEGORY_BANDS --></div>
   </div>
 
 </main>
@@ -960,7 +960,7 @@ if(articleSlug){
   // incluindo a paginação; não substituir esse conteúdo pelo arquivo limitado da API.
   if(!$("categoryPagination")) loadHome();
 }else{
-  loadHome();
+  if (!$("homeView")?.dataset.serverRendered) loadHome();
 }
 </script>
 
