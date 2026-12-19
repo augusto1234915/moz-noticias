@@ -516,6 +516,113 @@ function renderArticleMarkup(article, canonical, related = [], popular = []) {
   </div>`;
 }
 
+
+async function renderHomePage(request, env, html) {
+  const origin = new URL(request.url).origin;
+  const result = await env.DB.prepare(`
+    SELECT a.id, a.title, a.slug, a.summary, a.image_url, a.published_at,
+           c.name AS category, c.slug AS category_slug
+    FROM articles a
+    LEFT JOIN categories c ON c.id = a.category_id
+    WHERE a.status = 'published'
+    ORDER BY COALESCE(a.published_at, a.created_at) DESC
+    LIMIT 200
+  `).all();
+  const articles = result.results || [];
+
+  const formatPublicDate = (value) => {
+    if (!value) return "";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("pt-MZ", {
+      day: "2-digit", month: "long", year: "numeric"
+    });
+  };
+
+  const imageMarkup = (article, main = false) => {
+    if (!article.image_url || !/^https:\/\//i.test(article.image_url)) return "";
+    const original = article.image_url;
+    const thumbnail = !main && original.startsWith("https://www.moznoticias.com/media/articles/")
+      ? original.replace(/\.[^.]+$/, "-640.webp")
+      : original;
+    const fallback = thumbnail !== original
+      ? " onerror=\"this.onerror=null;this.src='" + escapeHTML(original) + "'\""
+      : "";
+    return "<img class=\"news-image\" src=\"" + escapeHTML(thumbnail) + "\"" + fallback +
+      " width=\"" + (main ? 1200 : 640) + "\" height=\"" + (main ? 675 : 360) +
+      "\" alt=\"" + escapeHTML(article.title) + "\" loading=\"" + (main ? "eager" : "lazy") +
+      "\" decoding=\"async\"" + (main ? " fetchpriority=\"high\"" : "") + ">";
+  };
+
+  const articleCard = (article) => {
+    const href = articlePermalink(article, origin);
+    return "<article class=\"news-card\"><a href=\"" + href + "\">" +
+      imageMarkup(article) +
+      "<div class=\"news-content\"><span class=\"category\">" +
+      escapeHTML(article.category || "Notícias") + "</span><h3>" +
+      escapeHTML(article.title) + "</h3><p>" + escapeHTML(article.summary || "") +
+      "</p><div class=\"news-meta\">" + escapeHTML(formatPublicDate(article.published_at)) +
+      "</div></div></a></article>";
+  };
+
+  const lead = articles[0];
+  let leadMarkup = "";
+  if (lead) {
+    leadMarkup += "<a class=\"lead-main\" href=\"" + articlePermalink(lead, origin) +
+      "\" aria-label=\"Ler: " + escapeHTML(lead.title) + "\">" + imageMarkup(lead, true) +
+      "<div class=\"lead-copy\"><span class=\"lead-kicker\">EM DESTAQUE</span><h1>" +
+      escapeHTML(lead.title) + "</h1></div></a>";
+    for (const article of articles.slice(1, 3)) {
+      leadMarkup += "<a class=\"lead-small\" href=\"" + articlePermalink(article, origin) + "\">" +
+        imageMarkup(article) + "<div class=\"lead-small-copy\"><span class=\"category\">" +
+        escapeHTML(article.category || "Notícias") + "</span><h2>" + escapeHTML(article.title) +
+        "</h2><time>" + escapeHTML(formatPublicDate(article.published_at)) + "</time></div></a>";
+    }
+    if (lead.image_url && /^https:\/\//i.test(lead.image_url)) {
+      const preloadTag = "<link rel=\"preload\" as=\"image\" href=\"" +
+        escapeHTML(lead.image_url) + "\" fetchpriority=\"high\">\n";
+      html = html.replace("</head>", preloadTag + "</head>");
+    }
+  } else {
+    leadMarkup = "<div class=\"empty\">Ainda não existem notícias em destaque.</div>";
+  }
+
+  const latestMarkup = articles.slice(0, 12).map(articleCard).join("") ||
+    "<div class=\"empty\">Ainda não existem notícias publicadas.</div>";
+  const sportsMarkup = articles.filter(article =>
+    makeSlug(article.category_slug || article.category) === "desporto"
+  ).slice(0, 6).map(articleCard).join("") ||
+    "<div class=\"empty\">Ainda não existem notícias de desporto.</div>";
+  const jobsMarkup = articles.filter(article =>
+    ["emprego", "vagas"].includes(makeSlug(article.category_slug || article.category))
+  ).slice(0, 6).map(articleCard).join("") ||
+    "<div class=\"empty\">Ainda não existem oportunidades publicadas.</div>";
+
+  const categoryBands = ["Nacional", "Política", "Economia", "Sociedade", "Mundo"].map(name => {
+    const slug = makeSlug(name);
+    const items = articles.filter(article =>
+      makeSlug(article.category_slug || article.category) === slug
+    ).slice(0, 3);
+    if (!items.length) return "";
+    return "<section class=\"category-band\"><div class=\"section-title\"><h2>" +
+      escapeHTML(name) + "</h2><a href=\"/" + slug + "/\">VER MAIS</a></div>" +
+      "<div class=\"news-grid\">" + items.map(articleCard).join("") + "</div></section>";
+  }).join("");
+
+  html = html.replace('<div id="homeView">', '<div id="homeView" data-server-rendered="true">');
+  html = html.replace("<!-- MOZ_SSR_LEAD -->", leadMarkup);
+  html = html.replace("<!-- MOZ_SSR_LATEST -->", latestMarkup);
+  html = html.replace("<!-- MOZ_SSR_SPORTS -->", sportsMarkup);
+  html = html.replace("<!-- MOZ_SSR_JOBS -->", jobsMarkup);
+  html = html.replace("<!-- MOZ_SSR_CATEGORY_BANDS -->", categoryBands);
+
+  if (lead) {
+    const ticker = '<a id="breakingText" href="' + articlePermalink(lead, origin) +
+      '" aria-label="Abrir notícia em destaque">' + escapeHTML(lead.title) + '</a>';
+    html = html.replace(/<a id="breakingText"[^>]*>[\s\S]*?<\/a>/, ticker);
+  }
+  return html;
+}
+
 async function findPublishedArticle(env, slug) {
   return env.DB.prepare(`
     SELECT a.*, c.name AS category, c.slug AS category_slug
@@ -1675,8 +1782,8 @@ export default {
         return await env.ASSETS.fetch(adminAssetRequest);
       }
 
+
       if (url.pathname === "/" && (request.method === "GET" || request.method === "HEAD")) {
-        // A visita à página inicial é registada depois de confirmar que o HTML foi carregado.
         const indexUrl = new URL("/index.html", url.origin);
         const indexRequest = new Request(indexUrl.toString(), request);
         const response = await env.ASSETS.fetch(indexRequest);
@@ -1687,28 +1794,12 @@ export default {
         }
 
         if (request.method === "HEAD") {
-          return new Response(null, {
-            status: response.status,
-            headers: response.headers
-          });
+          return new Response(null, { status: response.status, headers: response.headers });
         }
 
-        if (request.method === "GET" && isLikelyHumanRequest(request)) await recordPageView(env, "/", "home", "Página inicial");
+        if (isLikelyHumanRequest(request)) await recordPageView(env, "/", "home", "Página inicial");
         let html = await response.text();
-
-        // Antecipar a descoberta da imagem do destaque no HTML inicial.
-        // A consulta usa a mesma ordenação da API pública de notícias.
-        const latestHomeArticle = await env.DB.prepare(`
-          SELECT image_url
-          FROM articles
-          WHERE status = 'published'
-          ORDER BY COALESCE(published_at, created_at) DESC
-          LIMIT 1
-        `).first();
-        if (latestHomeArticle?.image_url) {
-          const preloadTag = `<link rel="preload" as="image" href="${escapeHTML(latestHomeArticle.image_url)}" fetchpriority="high">\n`;
-          html = html.replace("</head>", `${preloadTag}</head>`);
-        }
+        html = await renderHomePage(request, env, html);
 
         html = injectSeo(html, {
           title: "MOZ NOTÍCIAS | Informação de Moçambique e do Mundo",
