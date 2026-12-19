@@ -462,7 +462,13 @@ function renderArticleMarkup(article, canonical, related = [], popular = []) {
   }).join("");
   const relatedMarkup = related.map(item => {
     const href = articlePermalink(item, canonical);
-    return `<article class="news-card"><a href="${href}"><div class="news-content"><span class="category">${escapeHTML(item.category || "Notícias")}</span><h3>${escapeHTML(item.title)}</h3></div></a></article>`;
+    const imageUrl = item.image_url && item.image_url.startsWith("https://www.moznoticias.com/media/articles/")
+      ? item.image_url.replace(/\\.[^.]+$/, "-640.webp")
+      : item.image_url;
+    const imageMarkup = item.image_url
+      ? `<img class="news-image" src="${escapeHTML(imageUrl)}" alt="${escapeHTML(item.title)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${escapeHTML(item.image_url)}'">`
+      : "";
+    return `<article class="news-card"><a href="${href}">${imageMarkup}<div class="news-content"><span class="category">${escapeHTML(item.category || "Notícias")}</span><h3>${escapeHTML(item.title)}</h3></div></a></article>`;
   }).join("");
   return `<div id="articleView" data-server-rendered="true">
     <div class="article-layout">
