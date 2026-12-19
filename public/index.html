@@ -954,11 +954,12 @@ const articleSlug = legacyParams.get("artigo") || (pathParts.length === 2 ? path
 const categoryPath = pathParts.length === 1 ? pathParts[0] : null;
 
 if(articleSlug){
-  loadArticle(articleSlug);
+  // O Worker já entrega o artigo completo no HTML. Só usar a API como fallback
+  // quando a página não tiver sido renderizada no servidor.
+  if (!$("articleView")?.dataset.serverRendered) loadArticle(articleSlug);
 }else if(categoryPath){
-  // As páginas de categoria e Última Hora são montadas no servidor,
-  // incluindo a paginação; não substituir esse conteúdo pelo arquivo limitado da API.
-  if(!$("categoryPagination")) loadHome();
+  // As categorias também chegam prontas do Worker; evitar uma segunda consulta à API.
+  if (!$("homeView")?.dataset.serverRendered) loadHome();
 }else{
   if (!$("homeView")?.dataset.serverRendered) loadHome();
 }
