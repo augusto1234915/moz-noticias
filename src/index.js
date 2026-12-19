@@ -258,7 +258,10 @@ function htmlResponse(html, status = 200, headers = {}) {
   });
 }
 
+let editorialTablesPromise = null;
 async function ensureEditorialTables(env) {
+  if (!editorialTablesPromise) {
+    editorialTablesPromise = (async () => {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS article_stats (
     article_id INTEGER PRIMARY KEY,
     views INTEGER NOT NULL DEFAULT 0,
@@ -305,6 +308,13 @@ async function ensureEditorialTables(env) {
   await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_article_comments_article_status ON article_comments(article_id, status, created_at)").run();
   await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_article_comments_ip_created ON article_comments(ip_hash, created_at)").run();
 
+
+    })().catch(error => {
+      editorialTablesPromise = null;
+      throw error;
+    });
+  }
+  return editorialTablesPromise;
 }
 
 async function recordPageView(env, pathname, pageType, pageTitle) {
@@ -452,7 +462,7 @@ function renderArticleMarkup(article, canonical, related = [], popular = []) {
     const href = articlePermalink(item, canonical);
     return `<article class="news-card"><a href="${href}"><div class="news-content"><span class="category">${escapeHTML(item.category || "Notícias")}</span><h3>${escapeHTML(item.title)}</h3></div></a></article>`;
   }).join("");
-  return `<div id="articleView">
+  return `<div id="articleView" data-server-rendered="true">
     <div class="article-layout">
       <article class="article-page">
         <nav aria-label="Breadcrumb"><a href="/">Início</a> › <a href="${categoryUrl}">${escapeHTML(article.category || "Notícias")}</a> › <span>${escapeHTML(article.title)}</span></nav>
@@ -638,18 +648,20 @@ async function renderArticlePage(request, env, article) {
   const date = article.published_at || new Date().toISOString();
   const canonicalBase = canonicalOrigin(origin);
 
-  const extra = await env.DB.prepare("SELECT related_url FROM article_extras WHERE article_id = ?").bind(article.id).first();
+  const [extra, relatedResult, popular] = await Promise.all([
+    env.DB.prepare("SELECT related_url FROM article_extras WHERE article_id = ?").bind(article.id).first(),
+    env.DB.prepare(`
+      SELECT a.title, a.slug, a.summary, a.image_url, a.published_at,
+             c.name AS category, c.slug AS category_slug
+      FROM articles a LEFT JOIN categories c ON a.category_id = c.id
+      WHERE a.status = 'published' AND a.id != ?
+      ORDER BY CASE WHEN ? IS NOT NULL AND a.category_id = ? THEN 0 ELSE 1 END,
+               COALESCE(a.published_at, a.created_at) DESC
+      LIMIT 4
+    `).bind(article.id, article.category_id, article.category_id).all(),
+    getPopularArticles(env, article.id)
+  ]);
   article.related_url = extra?.related_url || "";
-  const relatedResult = await env.DB.prepare(`
-    SELECT a.title, a.slug, a.summary, a.image_url, a.published_at,
-           c.name AS category, c.slug AS category_slug
-    FROM articles a LEFT JOIN categories c ON c.id = a.category_id
-    WHERE a.status = 'published' AND a.id != ?
-    ORDER BY CASE WHEN ? IS NOT NULL AND a.category_id = ? THEN 0 ELSE 1 END,
-             COALESCE(a.published_at, a.created_at) DESC
-    LIMIT 4
-  `).bind(article.id, article.category_id, article.category_id).all();
-  const popular = await getPopularArticles(env, article.id);
   const related = relatedResult.results || [];
   if (article.related_url) {
     const linkedSlug = article.related_url.match(/^https:\/\/www\.moznoticias\.com\/[^/]+\/([^/]+)\/$/)?.[1];
@@ -728,7 +740,7 @@ async function renderCategoryPage(request, env, category, articles, pagination =
   const homeStart = html.indexOf('<div id="homeView">');
   const mainEnd = html.indexOf("</main>", homeStart);
   if (homeStart >= 0 && mainEnd > homeStart) {
-    const categoryMarkup = `<div id="homeView"><section><div class="section-title"><h1>${escapeHTML(category.name)}</h1></div><div class="news-grid">${cards || '<div class="empty">Ainda não existem notícias nesta categoria.</div>'}</div><div id="categoryPagination">${paginationMarkup}</div></section></div>`;
+    const categoryMarkup = `<div id="homeView" data-server-rendered="true"><section><div class="section-title"><h1>${escapeHTML(category.name)}</h1></div><div class="news-grid">${cards || '<div class="empty">Ainda não existem notícias nesta categoria.</div>'}</div><div id="categoryPagination">${paginationMarkup}</div></section></div>`;
     html = html.slice(0, homeStart) + categoryMarkup + html.slice(mainEnd);
   }
   html = injectSeo(html, {
@@ -1554,13 +1566,16 @@ export default {
         }
         await ensureEditorialTables(env);
         if (request.method === "GET" && isLikelyHumanRequest(request)) {
-          await recordPageView(env, url.pathname, "article", article.title);
-          await env.DB.prepare(`INSERT INTO article_stats (article_id, views) VALUES (?, 1)
-            ON CONFLICT(article_id) DO UPDATE SET views = views + 1, updated_at = CURRENT_TIMESTAMP`).bind(article.id).run();
-          await env.DB.prepare(`INSERT INTO article_daily_stats (article_id, view_date, views)
-            VALUES (?, date('now'), 1)
-            ON CONFLICT(article_id, view_date) DO UPDATE SET views = views + 1`).bind(article.id).run();
+          await Promise.all([
+            recordPageView(env, url.pathname, "article", article.title),
+            env.DB.prepare(`INSERT INTO article_stats (article_id, views) VALUES (?, 1)
+              ON CONFLICT(article_id) DO UPDATE SET views = views + 1, updated_at = CURRENT_TIMESTAMP`).bind(article.id).run(),
+            env.DB.prepare(`INSERT INTO article_daily_stats (article_id, view_date, views)
+              VALUES (?, date('now'), 1)
+              ON CONFLICT(article_id, view_date) DO UPDATE SET views = views + 1`).bind(article.id).run()
+          ]);
         }
+
         return await renderArticlePage(request, env, article);
       }
 
