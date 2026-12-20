@@ -544,7 +544,7 @@ function renderArticleMarkup(article, canonical, related = [], popular = []) {
           loadComments();
         })();
         </script>
-        <section class="related-section"><div class="section-title"><h2>Notícias Relacionadas</h2></div><div class="news-grid">${relatedMarkup || '<div class="empty">Ainda não existem notícias relacionadas.</div>'}</div><p class="latest-cta"><a href="/ultima-hora/">Ver notícias de última hora →</a></p></section>
+        <section class="related-section"><div class="section-title"><h2>Notícias Relacionadas</h2></div><div class="news-grid">${relatedMarkup || '<div class="empty">Ainda não existem notícias relacionadas.</div>'}</div></section>
         <p><a class="back-link" href="${categoryUrl}">Mais notícias de ${escapeHTML(article.category || "Notícias")}</a></p>
       </article>
       <aside class="popular-sidebar"><h2>Notícias populares</h2><ol>${popularMarkup || '<li class="popular-empty">As notícias mais lidas aparecerão aqui.</li>'}</ol></aside>
@@ -624,14 +624,14 @@ async function renderHomePage(request, env, html) {
 
   const latestMarkup = articles.slice(0, 12).map(articleCard).join("") ||
     "<div class=\"empty\">Ainda não existem notícias publicadas.</div>";
-  const sportsMarkup = articles.filter(article =>
+  const sportsArticles = articles.filter(article =>
     makeSlug(article.category_slug || article.category) === "desporto"
-  ).slice(0, 6).map(articleCard).join("") ||
-    "<div class=\"empty\">Ainda não existem notícias de desporto.</div>";
-  const jobsMarkup = articles.filter(article =>
+  ).slice(0, 6);
+  const sportsMarkup = sportsArticles.map(articleCard).join("");
+  const jobsArticles = articles.filter(article =>
     ["emprego", "vagas"].includes(makeSlug(article.category_slug || article.category))
-  ).slice(0, 6).map(articleCard).join("") ||
-    "<div class=\"empty\">Ainda não existem oportunidades publicadas.</div>";
+  ).slice(0, 6);
+  const jobsMarkup = jobsArticles.map(articleCard).join("");
 
   const categoryBands = ["Nacional", "Política", "Economia", "Sociedade", "Mundo"].map(name => {
     const slug = makeSlug(name);
@@ -649,6 +649,8 @@ async function renderHomePage(request, env, html) {
   html = html.replace("<!-- MOZ_SSR_LATEST -->", latestMarkup);
   html = html.replace("<!-- MOZ_SSR_SPORTS -->", sportsMarkup);
   html = html.replace("<!-- MOZ_SSR_JOBS -->", jobsMarkup);
+  if (!sportsArticles.length) html = html.replace(/<section id="sportsSection">[\s\S]*?<\/section>/, "");
+  if (!jobsArticles.length) html = html.replace(/<section id="jobsSection">[\s\S]*?<\/section>/, "");
   html = html.replace("<!-- MOZ_SSR_CATEGORY_BANDS -->", categoryBands);
 
   if (lead) {
@@ -710,13 +712,19 @@ async function renderArticlePage(request, env, article) {
         author: {
           "@type": "Person",
           name: "Eliseu Raimundo",
-          worksFor: { "@type": "NewsMediaOrganization", name: "MOZ NOTÍCIAS", url: canonicalBase + "/" }
+          url: canonicalBase + "/sobre-nos/",
+          worksFor: { "@type": "Organization", name: "MOZ NOTÍCIAS", url: canonicalBase + "/" }
         },
         publisher: {
-          "@type": "NewsMediaOrganization",
+          "@type": "Organization",
           name: "MOZ NOTÍCIAS",
           url: canonicalBase + "/",
-          logo: { "@type": "ImageObject", url: canonicalBase + "/images/moz-noticias-mark.webp" }
+          logo: {
+            "@type": "ImageObject",
+            url: canonicalBase + "/images/moz-noticias-mark.webp",
+            width: 512,
+            height: 512
+          }
         },
         mainEntityOfPage: { "@type": "WebPage", "@id": canonical }
       },
