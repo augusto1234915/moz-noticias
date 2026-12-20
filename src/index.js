@@ -258,63 +258,56 @@ function htmlResponse(html, status = 200, headers = {}) {
   });
 }
 
-let editorialTablesPromise = null;
+// Não guardar Promises D1 em variáveis globais: cada Promise pertence ao pedido
+// que a criou no Cloudflare Workers. O batch mantém a inicialização num único pedido.
 async function ensureEditorialTables(env) {
-  if (!editorialTablesPromise) {
-    editorialTablesPromise = (async () => {
-  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS article_stats (
-    article_id INTEGER PRIMARY KEY,
-    views INTEGER NOT NULL DEFAULT 0,
-    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-  )`).run();
-  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS article_extras (
-    article_id INTEGER PRIMARY KEY,
-    related_url TEXT,
-    FOREIGN KEY(article_id) REFERENCES articles(id) ON DELETE CASCADE
-  )`).run();
-  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS article_daily_stats (
-    article_id INTEGER NOT NULL,
-    view_date TEXT NOT NULL,
-    views INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY (article_id, view_date),
-    FOREIGN KEY(article_id) REFERENCES articles(id) ON DELETE CASCADE
-  )`).run();
-  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS page_stats (
-    page_path TEXT PRIMARY KEY,
-    page_type TEXT NOT NULL,
-    page_title TEXT NOT NULL,
-    views INTEGER NOT NULL DEFAULT 0,
-    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-  )`).run();
-  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS page_daily_stats (
-    page_path TEXT NOT NULL,
-    view_date TEXT NOT NULL,
-    page_type TEXT NOT NULL,
-    page_title TEXT NOT NULL,
-    views INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY (page_path, view_date)
-  )`).run();
-  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS article_comments (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    article_id INTEGER NOT NULL,
-    author_name TEXT NOT NULL DEFAULT 'Anónimo',
-    body TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'pending',
-    ip_hash TEXT,
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-    moderated_at TEXT,
-    FOREIGN KEY(article_id) REFERENCES articles(id) ON DELETE CASCADE
-  )`).run();
-  await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_article_comments_article_status ON article_comments(article_id, status, created_at)").run();
-  await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_article_comments_ip_created ON article_comments(ip_hash, created_at)").run();
-
-
-    })().catch(error => {
-      editorialTablesPromise = null;
-      throw error;
-    });
-  }
-  return editorialTablesPromise;
+  await env.DB.batch([
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS article_stats (
+      article_id INTEGER PRIMARY KEY,
+      views INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS article_extras (
+      article_id INTEGER PRIMARY KEY,
+      related_url TEXT,
+      FOREIGN KEY(article_id) REFERENCES articles(id) ON DELETE CASCADE
+    )`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS article_daily_stats (
+      article_id INTEGER NOT NULL,
+      view_date TEXT NOT NULL,
+      views INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (article_id, view_date),
+      FOREIGN KEY(article_id) REFERENCES articles(id) ON DELETE CASCADE
+    )`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS page_stats (
+      page_path TEXT PRIMARY KEY,
+      page_type TEXT NOT NULL,
+      page_title TEXT NOT NULL,
+      views INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS page_daily_stats (
+      page_path TEXT NOT NULL,
+      view_date TEXT NOT NULL,
+      page_type TEXT NOT NULL,
+      page_title TEXT NOT NULL,
+      views INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (page_path, view_date)
+    )`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS article_comments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      article_id INTEGER NOT NULL,
+      author_name TEXT NOT NULL DEFAULT 'Anónimo',
+      body TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      ip_hash TEXT,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      moderated_at TEXT,
+      FOREIGN KEY(article_id) REFERENCES articles(id) ON DELETE CASCADE
+    )`),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_article_comments_article_status ON article_comments(article_id, status, created_at)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_article_comments_ip_created ON article_comments(ip_hash, created_at)")
+  ]);
 }
 
 async function recordPageView(env, pathname, pageType, pageTitle) {
