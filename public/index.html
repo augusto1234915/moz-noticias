@@ -801,6 +801,11 @@ async function loadHome(){
       )
     );
 
+    const sportsSection = $("sportsSection");
+    const jobsSection = $("jobsSection");
+    if (sportsSection) sportsSection.hidden = sports.length === 0;
+    if (jobsSection) jobsSection.hidden = jobs.length === 0;
+
     showCards($("sportsNews"), sports.slice(0,6),
       "Ainda não existem notícias de desporto.");
 
@@ -889,7 +894,6 @@ async function loadArticle(slug){
     <h2>Notícias Relacionadas</h2>
   </div>
   <div class="news-grid" id="relatedNews"></div>
-  <p class="latest-cta"><a href="/ultima-hora/">Ver notícias de última hora →</a></p>
 </section>
       </article>
       <aside class="popular-sidebar">
