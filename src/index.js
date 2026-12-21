@@ -449,17 +449,16 @@ function sanitizeArticleHtml(input) {
 
 function formatArticleSources(input) {
   const html = sanitizeArticleHtml(input);
-  return html.replace(/(<h[23]\\b[^>]*>\\s*Fontes\\s+e\\s+ligações\\s*:?\\s*<\\/h[23]>)([\\s\\S]*?)(?=<h[1-6]\\b|$)/i, (whole, heading, body) => {
-    if (/<ul\\b/i.test(body)) return heading + body;
-    const paragraphs = body.match(/<p\\b[^>]*>[\\s\\S]*?<\\/p>/gi) || [];
+  return html.replace(/(<h[23]\b[^>]*>\s*Fontes\s+e\s+ligações\s*:?\s*<\/h[23]>)([\s\S]*?)(?=<h[1-6]\b|$)/i, (whole, heading, body) => {
+    if (/<ul\b/i.test(body)) return heading + body;
+    const paragraphs = body.match(/<p\b[^>]*>[\s\S]*?<\/p>/gi) || [];
     const items = paragraphs.length
-      ? paragraphs.map(item => item.replace(/^<p\\b[^>]*>/i, "").replace(/<\\/p>$/i, "").trim()).filter(Boolean)
+      ? paragraphs.map(item => item.replace(/^<p\b[^>]*>/i, "").replace(/<\/p>$/i, "").trim()).filter(Boolean)
       : [body.trim()].filter(Boolean);
     if (!items.length) return heading;
     return heading + "<ul>" + items.map(item => "<li>" + item + "</li>").join("") + "</ul>";
   });
 }
-
 function renderArticleMarkup(article, canonical, related = [], popular = []) {
   const categoryUrl = `/${makeSlug(article.category_slug || "noticias")}/`;
   const date = article.published_at || new Date().toISOString();
