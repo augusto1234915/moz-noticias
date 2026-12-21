@@ -386,6 +386,7 @@ async function siteTemplate(request, env) {
 function injectSeo(html, { title, description, canonical, image, type = "website", jsonLd = null }) {
   const tags = [
     `<link rel="canonical" href="${escapeHTML(canonical)}">`,
+    `<meta name="robots" content="max-image-preview:large">`,
     `<meta property="og:type" content="${escapeHTML(type)}">`,
     `<meta property="og:site_name" content="MOZ NOTÍCIAS">`,
     `<meta property="og:title" content="${escapeHTML(title)}">`,
@@ -446,6 +447,19 @@ function sanitizeArticleHtml(input) {
     });
 }
 
+function formatArticleSources(input) {
+  const html = sanitizeArticleHtml(input);
+  return html.replace(/(<h[23]\\b[^>]*>\\s*Fontes\\s+e\\s+ligações\\s*:?\\s*<\\/h[23]>)([\\s\\S]*?)(?=<h[1-6]\\b|$)/i, (whole, heading, body) => {
+    if (/<ul\\b/i.test(body)) return heading + body;
+    const paragraphs = body.match(/<p\\b[^>]*>[\\s\\S]*?<\\/p>/gi) || [];
+    const items = paragraphs.length
+      ? paragraphs.map(item => item.replace(/^<p\\b[^>]*>/i, "").replace(/<\\/p>$/i, "").trim()).filter(Boolean)
+      : [body.trim()].filter(Boolean);
+    if (!items.length) return heading;
+    return heading + "<ul>" + items.map(item => "<li>" + item + "</li>").join("") + "</ul>";
+  });
+}
+
 function renderArticleMarkup(article, canonical, related = [], popular = []) {
   const categoryUrl = `/${makeSlug(article.category_slug || "noticias")}/`;
   const date = article.published_at || new Date().toISOString();
@@ -472,7 +486,7 @@ function renderArticleMarkup(article, canonical, related = [], popular = []) {
         <div class="article-info">Por ${escapeHTML("Eliseu Raimundo")} · <time datetime="${escapeHTML(date)}">${escapeHTML(date.slice(0,10))}</time></div>
         ${article.image_url ? `<img class="article-cover" src="${escapeHTML(article.image_url)}" width="1200" height="675" alt="${escapeHTML(article.title)}" loading="eager" decoding="async" fetchpriority="high">` : ""}
         ${article.summary ? `<div class="article-summary">${escapeHTML(article.summary)}</div>` : ""}
-        <div class="article-body">${sanitizeArticleHtml(article.content)}</div>
+        <div class="article-body">${formatArticleSources(article.content)}</div>
         ${article.related_url ? `<div class="read-also"><strong>Leia também:</strong> <a href="${escapeHTML(article.related_url)}">${escapeHTML(article.related_title || "Leia esta notícia relacionada")}</a></div>` : ""}
         <section class="share-section" aria-label="Partilhar notícia">
           <h2>Partilhar esta notícia</h2>
@@ -706,7 +720,12 @@ async function renderArticlePage(request, env, article) {
         "@type": "NewsArticle",
         headline: article.title,
         description,
-        image: article.image_url ? [article.image_url] : undefined,
+        image: article.image_url ? [{
+          "@type": "ImageObject",
+          url: article.image_url,
+          width: 1200,
+          height: 675
+        }] : undefined,
         datePublished: date,
         dateModified: article.updated_at || date,
         author: {
@@ -740,8 +759,17 @@ async function renderArticlePage(request, env, article) {
   };
   const response = await siteTemplate(request, env);
   let html = await response.text();
-  html = html.replace('<div id="articleView" hidden></div>', renderArticleMarkup(article, canonical, related, popular))
-    .replace('<div id="homeView">', '<div id="homeView" hidden>');
+  const articleMarkup = renderArticleMarkup(article, canonical, related, popular);
+  const mainStart = html.indexOf('<main class="container">');
+  const mainEnd = html.indexOf("</main>", mainStart);
+  if (mainStart >= 0 && mainEnd > mainStart) {
+    html = html.slice(0, mainStart) +
+      '<main class="container">' + articleMarkup + '</main>' +
+      html.slice(mainEnd + "</main>".length);
+  } else {
+    html = html.replace('<div id="articleView" hidden></div>', articleMarkup)
+      .replace('<div id="homeView">', '<div id="homeView" hidden>');
+  }
   html = injectSeo(html, {
     title: `${article.meta_title || article.title} | MOZ NOTÍCIAS`,
     description, canonical, image: article.image_url, type: "article",
