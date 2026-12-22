@@ -447,7 +447,7 @@ function sanitizeArticleHtml(input) {
     })
     // Remove parágrafos vazios criados por quebras de linha no editor.
     // Mantém intactos os parágrafos que contêm texto, imagens ou outros elementos.
-    .replace(/<p(?:\\s[^>]*)?>\\s*(?:(?:&nbsp;|&#160;)|<br\\s*\\/?>|\\s)*<\\/p>/gi, "");
+    .replace(/<p(?:\s[^>]*)?>\s*(?:(?:&nbsp;|&#160;)|<br\s*\/?>|\s)*<\/p>/gi, "");
 }
 
 function formatArticleSources(input) {
