@@ -272,6 +272,18 @@ async function ensureEditorialTables(env) {
       related_url TEXT,
       FOREIGN KEY(article_id) REFERENCES articles(id) ON DELETE CASCADE
     )`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS article_job_details (
+      article_id INTEGER PRIMARY KEY,
+      job_title TEXT NOT NULL,
+      hiring_organization TEXT NOT NULL,
+      hiring_organization_url TEXT,
+      date_posted TEXT NOT NULL,
+      valid_through TEXT,
+      job_locations TEXT NOT NULL,
+      application_url TEXT NOT NULL,
+      employment_type TEXT,
+      FOREIGN KEY(article_id) REFERENCES articles(id) ON DELETE CASCADE
+    )`),
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS article_daily_stats (
       article_id INTEGER NOT NULL,
       view_date TEXT NOT NULL,
@@ -459,7 +471,128 @@ function formatArticleSources(input) {
     return heading + "<ul>" + items.map(item => "<li>" + item + "</li>").join("") + "</ul>";
   });
 }
-function renderArticleMarkup(article, canonical, related = [], popular = []) {
+function isValidJobDate(value) {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(value || ""))) return false;
+  const date = new Date(String(value) + "T00:00:00.000Z");
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function normalizeJobPostingInput(value, content) {
+  const input = value && typeof value === "object" ? value : {};
+  const details = {
+    job_title: String(input.job_title || "").trim().slice(0, 180),
+    hiring_organization: String(input.hiring_organization || "").trim().slice(0, 180),
+    hiring_organization_url: String(input.hiring_organization_url || "").trim().slice(0, 500),
+    date_posted: String(input.date_posted || "").trim(),
+    valid_through: String(input.valid_through || "").trim(),
+    job_locations: String(input.job_locations || "").split(";").map(item => item.trim()).filter(Boolean).slice(0, 10).join("; "),
+    application_url: String(input.application_url || "").trim().slice(0, 1000),
+    employment_type: String(input.employment_type || "").trim().toUpperCase()
+  };
+  const hasAny = Object.values(details).some(Boolean);
+  if (!hasAny) return { data: null, error: null };
+
+  const locations = details.job_locations.split(";").map(item => item.trim()).filter(Boolean);
+  const employmentTypes = new Set(["FULL_TIME", "PART_TIME", "CONTRACTOR", "TEMPORARY", "INTERN"]);
+  if (!details.job_title || !details.hiring_organization || !details.date_posted || !locations.length || !details.application_url) {
+    return { data: null, error: "Para activar JobPosting, preencha cargo, entidade recrutadora, data original, local de trabalho e ligação de candidatura." };
+  }
+  if (!isValidJobDate(details.date_posted) || (details.valid_through && !isValidJobDate(details.valid_through))) {
+    return { data: null, error: "As datas do JobPosting devem estar no formato válido de data (AAAA-MM-DD)." };
+  }
+  if (details.valid_through && details.valid_through < details.date_posted) {
+    return { data: null, error: "O prazo de candidatura não pode ser anterior à data original da oferta." };
+  }
+  if (!/^https:\\/\\//i.test(details.application_url) && !/^mailto:/i.test(details.application_url)) {
+    return { data: null, error: "A ligação de candidatura deve começar por https:// ou mailto:." };
+  }
+  if (details.hiring_organization_url && !/^https:\\/\\//i.test(details.hiring_organization_url)) {
+    return { data: null, error: "O site da entidade recrutadora deve começar por https://." };
+  }
+  if (details.employment_type && !employmentTypes.has(details.employment_type)) {
+    return { data: null, error: "Selecciona um tipo de emprego válido." };
+  }
+  if (locations.some(item => item.length > 120)) {
+    return { data: null, error: "Cada local de trabalho deve ter até 120 caracteres." };
+  }
+  if (!String(content || "").trim()) {
+    return { data: null, error: "O conteúdo completo da oferta é obrigatório para activar JobPosting." };
+  }
+  return { data: details, error: null };
+}
+
+async function saveJobPostingDetails(env, articleId, details) {
+  if (!details) {
+    await env.DB.prepare("DELETE FROM article_job_details WHERE article_id = ?").bind(articleId).run();
+    return;
+  }
+  await env.DB.prepare(`
+    INSERT INTO article_job_details
+      (article_id, job_title, hiring_organization, hiring_organization_url, date_posted, valid_through, job_locations, application_url, employment_type)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(article_id) DO UPDATE SET
+      job_title = excluded.job_title,
+      hiring_organization = excluded.hiring_organization,
+      hiring_organization_url = excluded.hiring_organization_url,
+      date_posted = excluded.date_posted,
+      valid_through = excluded.valid_through,
+      job_locations = excluded.job_locations,
+      application_url = excluded.application_url,
+      employment_type = excluded.employment_type
+  `).bind(
+    articleId,
+    details.job_title,
+    details.hiring_organization,
+    details.hiring_organization_url || null,
+    details.date_posted,
+    details.valid_through || null,
+    details.job_locations,
+    details.application_url,
+    details.employment_type || null
+  ).run();
+}
+
+function buildJobPostingJsonLd(article, details, canonical) {
+  const categorySlug = makeSlug(article.category_slug || article.category || "");
+  if (!["emprego", "vagas"].includes(categorySlug) || !details) return null;
+
+  const locations = String(details.job_locations || "").split(";").map(item => item.trim()).filter(Boolean);
+  if (!details.job_title || !details.hiring_organization || !isValidJobDate(details.date_posted) || !locations.length || !details.application_url) return null;
+
+  const today = new Date().toISOString().slice(0, 10);
+  if (details.valid_through && (!isValidJobDate(details.valid_through) || details.valid_through < today)) return null;
+
+  const description = sanitizeArticleHtml(article.content || "");
+  const plainDescription = description.replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/\\s+/g, " ").trim();
+  if (!plainDescription) return null;
+
+  const jobPosting = {
+    "@context": "https://schema.org",
+    "@type": "JobPosting",
+    title: details.job_title,
+    description,
+    datePosted: details.date_posted,
+    hiringOrganization: {
+      "@type": "Organization",
+      name: details.hiring_organization
+    },
+    jobLocation: locations.map(location => ({
+      "@type": "Place",
+      address: {
+        "@type": "PostalAddress",
+        addressLocality: location,
+        addressCountry: "MZ"
+      }
+    })),
+    mainEntityOfPage: canonical
+  };
+  if (details.hiring_organization_url) jobPosting.hiringOrganization.sameAs = details.hiring_organization_url;
+  if (details.valid_through) jobPosting.validThrough = details.valid_through;
+  if (details.employment_type) jobPosting.employmentType = details.employment_type;
+  return jobPosting;
+}
+
+function renderArticleMarkup(article, canonical, related = [], popular = [], jobDetails = null) {
   const categoryUrl = `/${makeSlug(article.category_slug || "noticias")}/`;
   const date = article.published_at || new Date().toISOString();
   const popularMarkup = popular.map(item => {
@@ -486,6 +619,7 @@ function renderArticleMarkup(article, canonical, related = [], popular = []) {
         ${article.image_url ? `<img class="article-cover" src="${escapeHTML(article.image_url)}" width="1200" height="675" alt="${escapeHTML(article.title)}" loading="eager" decoding="async" fetchpriority="high">` : ""}
         ${article.summary ? `<div class="article-summary">${escapeHTML(article.summary)}</div>` : ""}
         <div class="article-body">${formatArticleSources(article.content)}</div>
+        ${jobDetails && jobDetails.application_url ? '<div class="job-application-cta" style="margin:22px 0;padding:16px;background:#eef5ff;border-radius:8px"><a href="' + escapeHTML(jobDetails.application_url) + '" ' + (/^https:\\/\\//i.test(jobDetails.application_url) ? 'target="_blank" rel="noopener noreferrer"' : '') + ' style="display:inline-block;padding:12px 18px;background:#0755c9;color:#fff;border-radius:7px;font-weight:bold">Candidatar-se</a></div>' : ''}
         ${article.related_url ? `<div class="read-also"><strong>Leia também:</strong> <a href="${escapeHTML(article.related_url)}">${escapeHTML(article.related_title || "Leia esta notícia relacionada")}</a></div>` : ""}
         <section class="share-section" aria-label="Partilhar notícia">
           <h2>Partilhar esta notícia</h2>
@@ -565,6 +699,54 @@ function renderArticleMarkup(article, canonical, related = [], popular = []) {
   </div>`;
 }
 
+
+async function renderSearchPage(request, env, html, query) {
+  const origin = new URL(request.url).origin;
+  const term = String(query || "").trim().slice(0, 100);
+  const pattern = "%" + term + "%";
+  const result = await env.DB.prepare(`
+    SELECT a.title, a.slug, a.summary, a.image_url, a.published_at,
+           c.name AS category, c.slug AS category_slug
+    FROM articles a
+    LEFT JOIN categories c ON c.id = a.category_id
+    WHERE a.status = 'published'
+      AND (a.title LIKE ? OR COALESCE(a.summary, '') LIKE ? OR COALESCE(a.content, '') LIKE ?)
+    ORDER BY COALESCE(a.published_at, a.created_at) DESC
+    LIMIT 50
+  `).bind(pattern, pattern, pattern).all();
+  const articles = result.results || [];
+  const cards = articles.map(article => {
+    const href = articlePermalink(article, origin);
+    const image = article.image_url && /^https:\\/\\//i.test(article.image_url)
+      ? '<img class="news-image" src="' + escapeHTML(article.image_url) + '" alt="' + escapeHTML(article.title) + '" loading="lazy" decoding="async">'
+      : "";
+    const date = article.published_at ? String(article.published_at).slice(0, 10) : "";
+    return '<article class="news-card"><a href="' + escapeHTML(href) + '">' + image +
+      '<div class="news-content"><span class="category">' + escapeHTML(article.category || "Notícias") +
+      '</span><h2>' + escapeHTML(article.title) + '</h2><p>' + escapeHTML(article.summary || "") +
+      '</p><div class="news-meta">' + escapeHTML(date) + '</div></div></a></article>';
+  }).join("");
+  const resultText = articles.length === 50
+    ? "A apresentar até 50 resultados."
+    : articles.length + (articles.length === 1 ? " resultado encontrado." : " resultados encontrados.");
+  const resultsContent = cards || '<div class="empty">Não encontrámos publicações com esse termo. Experimenta outras palavras.</div>';
+  const mainMarkup = '<main class="container"><div id="articleView" hidden></div>' +
+    '<div id="homeView" data-server-rendered="true"><section class="search-page">' +
+    '<div class="section-title"><h1>Resultados da pesquisa</h1></div>' +
+    '<p>Pesquisa por: <strong>' + escapeHTML(term) + '</strong> · ' + escapeHTML(resultText) + '</p>' +
+    '<div class="news-grid">' + resultsContent + '</div></section></div></main>';
+  const mainStart = html.indexOf('<main class="container">');
+  const mainEnd = html.indexOf("</main>", mainStart);
+  if (mainStart >= 0 && mainEnd > mainStart) html = html.slice(0, mainStart) + mainMarkup + html.slice(mainEnd + 7);
+  html = html.replace('id="siteSearchInput"', 'id="siteSearchInput" value="' + escapeHTML(term) + '"');
+  html = injectSeo(html, {
+    title: "Pesquisa: " + term + " | MOZ NOTÍCIAS",
+    description: "Resultados da pesquisa no MOZ NOTÍCIAS.",
+    canonical: canonicalOrigin(origin) + "/"
+  });
+  html = html.replace('<meta name="robots" content="max-image-preview:large">', '<meta name="robots" content="noindex,follow,max-image-preview:large">');
+  return html;
+}
 
 async function renderHomePage(request, env, html) {
   const origin = new URL(request.url).origin;
@@ -689,7 +871,7 @@ async function renderArticlePage(request, env, article) {
   const date = article.published_at || new Date().toISOString();
   const canonicalBase = canonicalOrigin(origin);
 
-  const [extra, relatedResult, popular] = await Promise.all([
+  const [extra, relatedResult, popular, jobDetails] = await Promise.all([
     env.DB.prepare("SELECT related_url FROM article_extras WHERE article_id = ?").bind(article.id).first(),
     env.DB.prepare(`
       SELECT a.title, a.slug, a.summary, a.image_url, a.published_at,
@@ -700,7 +882,8 @@ async function renderArticlePage(request, env, article) {
                COALESCE(a.published_at, a.created_at) DESC
       LIMIT 4
     `).bind(article.id, article.category_id, article.category_id).all(),
-    getPopularArticles(env, article.id)
+    getPopularArticles(env, article.id),
+    env.DB.prepare("SELECT job_title, hiring_organization, hiring_organization_url, date_posted, valid_through, job_locations, application_url, employment_type FROM article_job_details WHERE article_id = ?").bind(article.id).first()
   ]);
   article.related_url = extra?.related_url || "";
   const related = relatedResult.results || [];
@@ -756,9 +939,11 @@ async function renderArticlePage(request, env, article) {
       }
     ]
   };
+  const jobPosting = buildJobPostingJsonLd(article, jobDetails, canonical);
+  if (jobPosting) jsonLd["@graph"].push(jobPosting);
   const response = await siteTemplate(request, env);
   let html = await response.text();
-  const articleMarkup = renderArticleMarkup(article, canonical, related, popular);
+  const articleMarkup = renderArticleMarkup(article, canonical, related, popular, jobDetails);
   const mainStart = html.indexOf('<main class="container">');
   const mainEnd = html.indexOf("</main>", mainStart);
   if (mainStart >= 0 && mainEnd > mainStart) {
@@ -1152,10 +1337,13 @@ async function adminRouter(request, env, url) {
   // Listar notícias
   if (path === "/api/admin/articles" && method === "GET") {
     const result = await env.DB.prepare(`
-      SELECT a.*, c.name AS category, x.related_url
+      SELECT a.*, c.name AS category, c.slug AS category_slug, x.related_url,
+             jd.job_title, jd.hiring_organization, jd.hiring_organization_url,
+             jd.date_posted, jd.valid_through, jd.job_locations, jd.application_url, jd.employment_type
       FROM articles a
       LEFT JOIN categories c ON a.category_id = c.id
       LEFT JOIN article_extras x ON x.article_id = a.id
+      LEFT JOIN article_job_details jd ON jd.article_id = a.id
       ORDER BY a.created_at DESC
     `).all();
 
@@ -1213,6 +1401,15 @@ async function adminRouter(request, env, url) {
       }, 400);
     }
 
+    const selectedCategory = categoryId
+      ? await env.DB.prepare("SELECT slug FROM categories WHERE id = ?").bind(categoryId).first()
+      : null;
+    const isJobCategory = ["emprego", "vagas"].includes(makeSlug(selectedCategory?.slug || ""));
+    const jobPostingResult = isJobCategory
+      ? normalizeJobPostingInput(data.job_posting, content)
+      : { data: null, error: null };
+    if (jobPostingResult.error) return json({ success: false, error: jobPostingResult.error }, 400);
+
     const baseSlug = makeSlug(data.slug || title);
 
     if (!baseSlug) {
@@ -1259,6 +1456,7 @@ async function adminRouter(request, env, url) {
     } else {
       await env.DB.prepare("DELETE FROM article_extras WHERE article_id = ?").bind(result.meta.last_row_id).run();
     }
+    await saveJobPostingDetails(env, result.meta.last_row_id, jobPostingResult.data);
 
     return json({
       success: true,
@@ -1324,6 +1522,15 @@ async function adminRouter(request, env, url) {
       }, 400);
     }
 
+    const selectedCategory = categoryId
+      ? await env.DB.prepare("SELECT slug FROM categories WHERE id = ?").bind(categoryId).first()
+      : null;
+    const isJobCategory = ["emprego", "vagas"].includes(makeSlug(selectedCategory?.slug || ""));
+    const jobPostingResult = isJobCategory
+      ? normalizeJobPostingInput(data.job_posting, content)
+      : { data: null, error: null };
+    if (jobPostingResult.error) return json({ success: false, error: jobPostingResult.error }, 400);
+
     // O slug pode ser alterado enquanto a notícia nunca foi publicada.
     // Depois da primeira publicação, o endereço fica permanente.
     const wasPublished = Boolean(existing.published_at) || existing.status === "published";
@@ -1377,6 +1584,7 @@ async function adminRouter(request, env, url) {
     } else {
       await env.DB.prepare("DELETE FROM article_extras WHERE article_id = ?").bind(id).run();
     }
+    await saveJobPostingDetails(env, id, jobPostingResult.data);
 
     return json({
       success: true,
@@ -1390,6 +1598,7 @@ async function adminRouter(request, env, url) {
   if (articleMatch && method === "DELETE") {
     const id = Number(articleMatch[1]);
     await env.DB.prepare("DELETE FROM article_extras WHERE article_id = ?").bind(id).run();
+    await env.DB.prepare("DELETE FROM article_job_details WHERE article_id = ?").bind(id).run();
     await env.DB.prepare("DELETE FROM article_stats WHERE article_id = ?").bind(id).run();
 
     const result = await env.DB.prepare(
@@ -1875,6 +2084,11 @@ export default {
 
         if (isLikelyHumanRequest(request)) await recordPageView(env, "/", "home", "Página inicial");
         let html = await response.text();
+        const searchTerm = String(url.searchParams.get("q") || "").trim();
+        if (searchTerm) {
+          html = await renderSearchPage(request, env, html, searchTerm);
+          return htmlResponse(html, response.status, { "Cache-Control": "no-store" });
+        }
         html = await renderHomePage(request, env, html);
 
         html = injectSeo(html, {
