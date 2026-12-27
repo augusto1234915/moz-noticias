@@ -472,9 +472,14 @@ function formatArticleSources(input) {
   });
 }
 function isValidJobDate(value) {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(value || ""))) return false;
-  const date = new Date(String(value) + "T00:00:00.000Z");
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  const text = String(value || "");
+  if (text.length !== 10 || text[4] !== "-" || text[7] !== "-") return false;
+  const year = Number(text.slice(0, 4));
+  const month = Number(text.slice(5, 7));
+  const day = Number(text.slice(8, 10));
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return false;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
 function normalizeJobPostingInput(value, content) {
@@ -503,10 +508,11 @@ function normalizeJobPostingInput(value, content) {
   if (details.valid_through && details.valid_through < details.date_posted) {
     return { data: null, error: "O prazo de candidatura não pode ser anterior à data original da oferta." };
   }
-  if (!/^https:\\/\\//i.test(details.application_url) && !/^mailto:/i.test(details.application_url)) {
+  const applicationUrlLower = details.application_url.toLowerCase();
+  if (!applicationUrlLower.startsWith("https://") && !applicationUrlLower.startsWith("mailto:")) {
     return { data: null, error: "A ligação de candidatura deve começar por https:// ou mailto:." };
   }
-  if (details.hiring_organization_url && !/^https:\\/\\//i.test(details.hiring_organization_url)) {
+  if (details.hiring_organization_url && !details.hiring_organization_url.toLowerCase().startsWith("https://")) {
     return { data: null, error: "O site da entidade recrutadora deve começar por https://." };
   }
   if (details.employment_type && !employmentTypes.has(details.employment_type)) {
@@ -563,11 +569,10 @@ function buildJobPostingJsonLd(article, details, canonical) {
   if (details.valid_through && (!isValidJobDate(details.valid_through) || details.valid_through < today)) return null;
 
   const description = sanitizeArticleHtml(article.content || "");
-  const plainDescription = description.replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/\\s+/g, " ").trim();
+  const plainDescription = description.replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").trim();
   if (!plainDescription) return null;
 
   const jobPosting = {
-    "@context": "https://schema.org",
     "@type": "JobPosting",
     title: details.job_title,
     description,
@@ -619,7 +624,7 @@ function renderArticleMarkup(article, canonical, related = [], popular = [], job
         ${article.image_url ? `<img class="article-cover" src="${escapeHTML(article.image_url)}" width="1200" height="675" alt="${escapeHTML(article.title)}" loading="eager" decoding="async" fetchpriority="high">` : ""}
         ${article.summary ? `<div class="article-summary">${escapeHTML(article.summary)}</div>` : ""}
         <div class="article-body">${formatArticleSources(article.content)}</div>
-        ${jobDetails && jobDetails.application_url ? '<div class="job-application-cta" style="margin:22px 0;padding:16px;background:#eef5ff;border-radius:8px"><a href="' + escapeHTML(jobDetails.application_url) + '" ' + (/^https:\\/\\//i.test(jobDetails.application_url) ? 'target="_blank" rel="noopener noreferrer"' : '') + ' style="display:inline-block;padding:12px 18px;background:#0755c9;color:#fff;border-radius:7px;font-weight:bold">Candidatar-se</a></div>' : ''}
+        ${jobDetails && jobDetails.application_url ? '<div class="job-application-cta" style="margin:22px 0;padding:16px;background:#eef5ff;border-radius:8px"><a href="' + escapeHTML(jobDetails.application_url) + '" ' + (String(jobDetails.application_url).toLowerCase().startsWith("https://") ? 'target="_blank" rel="noopener noreferrer"' : '') + ' style="display:inline-block;padding:12px 18px;background:#0755c9;color:#fff;border-radius:7px;font-weight:bold">Candidatar-se</a></div>' : ''}
         ${article.related_url ? `<div class="read-also"><strong>Leia também:</strong> <a href="${escapeHTML(article.related_url)}">${escapeHTML(article.related_title || "Leia esta notícia relacionada")}</a></div>` : ""}
         <section class="share-section" aria-label="Partilhar notícia">
           <h2>Partilhar esta notícia</h2>
@@ -717,7 +722,7 @@ async function renderSearchPage(request, env, html, query) {
   const articles = result.results || [];
   const cards = articles.map(article => {
     const href = articlePermalink(article, origin);
-    const image = article.image_url && /^https:\\/\\//i.test(article.image_url)
+    const image = article.image_url && String(article.image_url).toLowerCase().startsWith("https://")
       ? '<img class="news-image" src="' + escapeHTML(article.image_url) + '" alt="' + escapeHTML(article.title) + '" loading="lazy" decoding="async">'
       : "";
     const date = article.published_at ? String(article.published_at).slice(0, 10) : "";
