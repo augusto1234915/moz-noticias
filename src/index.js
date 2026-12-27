@@ -1511,8 +1511,19 @@ export default {
       }
 
       // Domínio principal canónico: www.moznoticias.com; URLs de teste redireccionam para o domínio oficial.
-      if ((url.hostname === "moznoticias.com" || url.hostname.endsWith(".workers.dev")) && (request.method === "GET" || request.method === "HEAD")) {
+      const isNovidadesPreview = url.hostname.endsWith(".workers.dev") && /^\\/novidades\\/?$/.test(url.pathname);\n      if ((url.hostname === "moznoticias.com" || (url.hostname.endsWith(".workers.dev") && !isNovidadesPreview)) && (request.method === "GET" || request.method === "HEAD")) {
         return Response.redirect(`https://www.moznoticias.com${url.pathname}${url.search}`, 301);
+      }
+
+      // Página experimental independente; não altera a página inicial nem o conteúdo editorial.
+      if ((url.pathname === "/novidades" || url.pathname === "/novidades/") && (request.method === "GET" || request.method === "HEAD")) {
+        const pageUrl = new URL("/novidades.html", request.url);
+        const response = await env.ASSETS.fetch(new Request(pageUrl.toString(), request));
+        if (!response.ok) return htmlResponse("<!doctype html><html lang='pt-MZ'><meta charset='utf-8'><meta name='robots' content='noindex,nofollow'><title>Página de teste indisponível</title><h1>Página de teste indisponível</h1></html>", 503);
+        const headers = new Headers(response.headers);
+        headers.set("X-Robots-Tag", "noindex, nofollow");
+        headers.set("Cache-Control", "no-store");
+        return new Response(request.method === "HEAD" ? null : response.body, { status: response.status, headers });
       }
 
       // Entrega pública das imagens armazenadas no R2.
