@@ -508,6 +508,9 @@ function normalizeJobPostingInput(value, content) {
   if (details.valid_through && details.valid_through < details.date_posted) {
     return { data: null, error: "O prazo de candidatura não pode ser anterior à data original da oferta." };
   }
+  if (details.date_posted > new Date().toISOString().slice(0, 10)) {
+    return { data: null, error: "A data original da oferta não pode estar no futuro." };
+  }
   const applicationUrlLower = details.application_url.toLowerCase();
   if (!applicationUrlLower.startsWith("https://") && !applicationUrlLower.startsWith("mailto:")) {
     return { data: null, error: "A ligação de candidatura deve começar por https:// ou mailto:." };
@@ -566,7 +569,7 @@ function buildJobPostingJsonLd(article, details, canonical) {
   if (!details.job_title || !details.hiring_organization || !isValidJobDate(details.date_posted) || !locations.length || !details.application_url) return null;
 
   const today = new Date().toISOString().slice(0, 10);
-  if (details.valid_through && (!isValidJobDate(details.valid_through) || details.valid_through < today)) return null;
+  if (details.date_posted > today || (details.valid_through && (!isValidJobDate(details.valid_through) || details.valid_through < today))) return null;
 
   const description = sanitizeArticleHtml(article.content || "");
   const plainDescription = description.replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").trim();
@@ -600,6 +603,7 @@ function buildJobPostingJsonLd(article, details, canonical) {
 function renderArticleMarkup(article, canonical, related = [], popular = [], jobDetails = null) {
   const categoryUrl = `/${makeSlug(article.category_slug || "noticias")}/`;
   const date = article.published_at || new Date().toISOString();
+  const jobPostingExpired = Boolean(jobDetails?.valid_through && jobDetails.valid_through < new Date().toISOString().slice(0, 10));
   const popularMarkup = popular.map(item => {
     const href = articlePermalink(item, canonical);
     return `<li><a href="${href}">${escapeHTML(item.title)}</a><small>${Number(item.views || 0).toLocaleString("pt-MZ")} visualizações</small></li>`;
@@ -624,7 +628,7 @@ function renderArticleMarkup(article, canonical, related = [], popular = [], job
         ${article.image_url ? `<img class="article-cover" src="${escapeHTML(article.image_url)}" width="1200" height="675" alt="${escapeHTML(article.title)}" loading="eager" decoding="async" fetchpriority="high">` : ""}
         ${article.summary ? `<div class="article-summary">${escapeHTML(article.summary)}</div>` : ""}
         <div class="article-body">${formatArticleSources(article.content)}</div>
-        ${jobDetails && jobDetails.application_url ? '<div class="job-application-cta" style="margin:22px 0;padding:16px;background:#eef5ff;border-radius:8px"><a href="' + escapeHTML(jobDetails.application_url) + '" ' + (String(jobDetails.application_url).toLowerCase().startsWith("https://") ? 'target="_blank" rel="noopener noreferrer"' : '') + ' style="display:inline-block;padding:12px 18px;background:#0755c9;color:#fff;border-radius:7px;font-weight:bold">Candidatar-se</a></div>' : ''}
+        ${jobDetails && jobDetails.application_url && !jobPostingExpired ? '<div class="job-application-cta" style="margin:22px 0;padding:16px;background:#eef5ff;border-radius:8px"><a href="' + escapeHTML(jobDetails.application_url) + '" ' + (String(jobDetails.application_url).toLowerCase().startsWith("https://") ? 'target="_blank" rel="noopener noreferrer"' : '') + ' style="display:inline-block;padding:12px 18px;background:#0755c9;color:#fff;border-radius:7px;font-weight:bold">Candidatar-se</a></div>' : ''}
         ${article.related_url ? `<div class="read-also"><strong>Leia também:</strong> <a href="${escapeHTML(article.related_url)}">${escapeHTML(article.related_title || "Leia esta notícia relacionada")}</a></div>` : ""}
         <section class="share-section" aria-label="Partilhar notícia">
           <h2>Partilhar esta notícia</h2>
