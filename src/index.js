@@ -1511,7 +1511,8 @@ export default {
       }
 
       // Domínio principal canónico: www.moznoticias.com; URLs de teste redireccionam para o domínio oficial.
-      const isNovidadesPreview = url.hostname.endsWith(".workers.dev") && /^\\/novidades\\/?$/.test(url.pathname);\n      if ((url.hostname === "moznoticias.com" || (url.hostname.endsWith(".workers.dev") && !isNovidadesPreview)) && (request.method === "GET" || request.method === "HEAD")) {
+      const isNovidadesPreview = url.hostname.endsWith(".workers.dev") && /^\/novidades\/?$/.test(url.pathname);
+      if ((url.hostname === "moznoticias.com" || (url.hostname.endsWith(".workers.dev") && !isNovidadesPreview)) && (request.method === "GET" || request.method === "HEAD")) {
         return Response.redirect(`https://www.moznoticias.com${url.pathname}${url.search}`, 301);
       }
 
