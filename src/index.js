@@ -511,12 +511,17 @@ function normalizeJobPostingInput(value, content) {
   if (details.date_posted > new Date().toISOString().slice(0, 10)) {
     return { data: null, error: "A data original da oferta não pode estar no futuro." };
   }
-  const applicationUrlLower = details.application_url.toLowerCase();
-  if (!applicationUrlLower.startsWith("https://") && !applicationUrlLower.startsWith("mailto:")) {
-    return { data: null, error: "A ligação de candidatura deve começar por https:// ou mailto:." };
+  let applicationProtocol = "";
+  try { applicationProtocol = new URL(details.application_url).protocol; } catch {}
+  if (!["https:", "mailto:"].includes(applicationProtocol)) {
+    return { data: null, error: "A ligação de candidatura deve ser um endereço HTTPS válido ou um email mailto:." };
   }
-  if (details.hiring_organization_url && !details.hiring_organization_url.toLowerCase().startsWith("https://")) {
-    return { data: null, error: "O site da entidade recrutadora deve começar por https://." };
+  if (details.hiring_organization_url) {
+    let employerProtocol = "";
+    try { employerProtocol = new URL(details.hiring_organization_url).protocol; } catch {}
+    if (employerProtocol !== "https:") {
+      return { data: null, error: "O site da entidade recrutadora deve ser um endereço HTTPS válido." };
+    }
   }
   if (details.employment_type && !employmentTypes.has(details.employment_type)) {
     return { data: null, error: "Selecciona um tipo de emprego válido." };
