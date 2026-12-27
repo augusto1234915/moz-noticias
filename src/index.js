@@ -609,6 +609,26 @@ function renderArticleMarkup(article, canonical, related = [], popular = [], job
   const categoryUrl = `/${makeSlug(article.category_slug || "noticias")}/`;
   const date = article.published_at || new Date().toISOString();
   const jobPostingExpired = Boolean(jobDetails?.valid_through && jobDetails.valid_through < new Date().toISOString().slice(0, 10));
+  const employmentTypeLabels = {
+    FULL_TIME: "Tempo inteiro",
+    PART_TIME: "Tempo parcial",
+    CONTRACTOR: "Contrato / prestação de serviços",
+    TEMPORARY: "Temporário",
+    INTERN: "Estágio"
+  };
+  const jobDetailsMarkup = jobDetails ? `
+    <section class="job-details" style="margin:22px 0;padding:18px;border:1px solid #d9e5f5;border-radius:10px;background:#f7faff">
+      <h2 style="margin:0 0 13px;font-size:18px;color:#10213b">Detalhes da oportunidade</h2>
+      <dl style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:0">
+        <div><dt style="font-size:12px;color:#526176">Cargo</dt><dd style="margin:4px 0 0;font-weight:700">${escapeHTML(jobDetails.job_title)}</dd></div>
+        <div><dt style="font-size:12px;color:#526176">Entidade recrutadora</dt><dd style="margin:4px 0 0;font-weight:700">${escapeHTML(jobDetails.hiring_organization)}</dd></div>
+        <div><dt style="font-size:12px;color:#526176">Local de trabalho</dt><dd style="margin:4px 0 0;font-weight:700">${escapeHTML(jobDetails.job_locations).replace(/;\\s*/g, ", ")}</dd></div>
+        <div><dt style="font-size:12px;color:#526176">Data original da oferta</dt><dd style="margin:4px 0 0;font-weight:700">${escapeHTML(jobDetails.date_posted.split("-").reverse().join("/"))}</dd></div>
+        ${jobDetails.valid_through ? `<div><dt style="font-size:12px;color:#526176">Prazo de candidatura</dt><dd style="margin:4px 0 0;font-weight:700">${escapeHTML(jobDetails.valid_through.split("-").reverse().join("/"))}</dd></div>` : ""}
+        ${jobDetails.employment_type ? `<div><dt style="font-size:12px;color:#526176">Tipo de emprego</dt><dd style="margin:4px 0 0;font-weight:700">${escapeHTML(employmentTypeLabels[jobDetails.employment_type] || jobDetails.employment_type)}</dd></div>` : ""}
+      </dl>
+      ${jobPostingExpired ? '<p style="margin:14px 0 0;color:#9b1c1c;font-weight:700">O prazo de candidatura desta oferta terminou.</p>' : '<a href="' + escapeHTML(jobDetails.application_url) + '" ' + (String(jobDetails.application_url).toLowerCase().startsWith("https://") ? 'target="_blank" rel="noopener noreferrer"' : '') + ' style="display:inline-block;margin-top:16px;padding:12px 18px;background:#0755c9;color:#fff;border-radius:7px;font-weight:700">Candidatar-se</a>'}
+    </section>` : "";
   const popularMarkup = popular.map(item => {
     const href = articlePermalink(item, canonical);
     return `<li><a href="${href}">${escapeHTML(item.title)}</a><small>${Number(item.views || 0).toLocaleString("pt-MZ")} visualizações</small></li>`;
@@ -632,8 +652,8 @@ function renderArticleMarkup(article, canonical, related = [], popular = [], job
         <div class="article-info">Por ${escapeHTML("Eliseu Raimundo")} · <time datetime="${escapeHTML(date)}">${escapeHTML(date.slice(0,10))}</time></div>
         ${article.image_url ? `<img class="article-cover" src="${escapeHTML(article.image_url)}" width="1200" height="675" alt="${escapeHTML(article.title)}" loading="eager" decoding="async" fetchpriority="high">` : ""}
         ${article.summary ? `<div class="article-summary">${escapeHTML(article.summary)}</div>` : ""}
+        ${jobDetailsMarkup}
         <div class="article-body">${formatArticleSources(article.content)}</div>
-        ${jobDetails && jobDetails.application_url && !jobPostingExpired ? '<div class="job-application-cta" style="margin:22px 0;padding:16px;background:#eef5ff;border-radius:8px"><a href="' + escapeHTML(jobDetails.application_url) + '" ' + (String(jobDetails.application_url).toLowerCase().startsWith("https://") ? 'target="_blank" rel="noopener noreferrer"' : '') + ' style="display:inline-block;padding:12px 18px;background:#0755c9;color:#fff;border-radius:7px;font-weight:bold">Candidatar-se</a></div>' : ''}
         ${article.related_url ? `<div class="read-also"><strong>Leia também:</strong> <a href="${escapeHTML(article.related_url)}">${escapeHTML(article.related_title || "Leia esta notícia relacionada")}</a></div>` : ""}
         <section class="share-section" aria-label="Partilhar notícia">
           <h2>Partilhar esta notícia</h2>
