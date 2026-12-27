@@ -461,7 +461,10 @@ function sanitizeArticleHtml(input) {
 
 function formatArticleSources(input) {
   const html = sanitizeArticleHtml(input);
-  return html.replace(/(<h[23]\b[^>]*>\s*Fontes\s+e\s+ligações\s*:?\s*<\/h[23]>)([\s\S]*?)(?=<h[1-6]\b|$)/i, (whole, heading, body) => {
+  // Construir o padrão sem delimitadores regex evita problemas de escape do caractere "/"
+  // em determinados processos de build do Wrangler.
+  const sourcesHeadingPattern = new RegExp("(<h[23]\\\\b[^>]*>\\\\s*Fontes\\\\s+e\\\\s+ligações\\\\s*:?\\\\s*</h[23]>)([\\\\s\\\\S]*?)(?=<h[1-6]\\\\b|$)", "i");
+  return html.replace(sourcesHeadingPattern, (whole, heading, body) => {
     if (/<ul\b/i.test(body)) return heading + body;
     const paragraphs = body.match(/<p\b[^>]*>[\s\S]*?<\/p>/gi) || [];
     const items = paragraphs.length
