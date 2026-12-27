@@ -304,6 +304,62 @@ input:focus,textarea:focus,select:focus{outline:3px solid #0755c91a;border-color
 
       </div>
 
+      <section id="jobPostingSection" hidden style="display:none;margin:20px 0;padding:20px;border:1px solid #c8d9f5;border-radius:12px;background:#f5f8ff">
+        <h2 style="margin:0 0 8px;font-size:18px;color:#10213b">Dados da oferta de emprego (Google JobPosting)</h2>
+        <p style="margin:0 0 16px;color:#526176;font-size:13px;line-height:1.6">Preenche apenas quando esta página descreve uma única função/oferta. Para cargos diferentes, cria uma publicação individual para cada cargo. Usa os dados originais do empregador; não inventes informações.</p>
+        <div class="grid">
+          <div class="field">
+            <label for="job_title">Cargo anunciado *</label>
+            <input type="text" id="job_title" maxlength="180" placeholder="Ex.: Técnico de Apoio Rural">
+          </div>
+          <div class="field">
+            <label for="hiring_organization">Entidade recrutadora *</label>
+            <input type="text" id="hiring_organization" maxlength="180" placeholder="Nome oficial da entidade que contrata">
+          </div>
+        </div>
+        <div class="grid">
+          <div class="field">
+            <label for="hiring_organization_url">Site oficial da entidade (opcional)</label>
+            <input type="url" id="hiring_organization_url" maxlength="500" placeholder="https://...">
+          </div>
+          <div class="field">
+            <label for="date_posted">Data original da oferta *</label>
+            <input type="date" id="date_posted">
+            <div class="help">É a data em que o empregador publicou a oferta, não necessariamente a data em que o MOZ NOTÍCIAS publicou o artigo.</div>
+          </div>
+        </div>
+        <div class="grid">
+          <div class="field">
+            <label for="job_locations">Local(is) de trabalho *</label>
+            <input type="text" id="job_locations" maxlength="1200" placeholder="Ex.: Nampula; Zambézia">
+            <div class="help">Para vários locais da mesma função, separa-os com ponto e vírgula (;).</div>
+          </div>
+          <div class="field">
+            <label for="valid_through">Prazo de candidatura (se indicado)</label>
+            <input type="date" id="valid_through">
+            <div class="help">Preenche sempre que o anúncio indicar uma data-limite.</div>
+          </div>
+        </div>
+        <div class="grid">
+          <div class="field">
+            <label for="application_url">Ligação para candidatura *</label>
+            <input type="text" id="application_url" maxlength="1000" placeholder="https://... ou mailto:...">
+            <div class="help">Será apresentado na página como botão «Candidatar-se». Aceita endereço HTTPS ou email mailto:.</div>
+          </div>
+          <div class="field">
+            <label for="employment_type">Tipo de emprego (opcional)</label>
+            <select id="employment_type">
+              <option value="">Não indicado</option>
+              <option value="FULL_TIME">Tempo inteiro</option>
+              <option value="PART_TIME">Tempo parcial</option>
+              <option value="CONTRACTOR">Contrato / prestação de serviços</option>
+              <option value="TEMPORARY">Temporário</option>
+              <option value="INTERN">Estágio</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
       <div class="field">
         <label for="meta_title">Título SEO</label>
         <input
@@ -413,6 +469,21 @@ async function loadCategories() {
   });
 }
 
+function isJobCategorySelected() {
+  const select = document.getElementById("category_id");
+  const option = select && select.options[select.selectedIndex];
+  const slug = String(option?.dataset.slug || slugify(option?.textContent || "")).toLowerCase();
+  return ["emprego", "vagas"].includes(slug);
+}
+
+function updateJobPostingSection() {
+  const section = document.getElementById("jobPostingSection");
+  if (!section) return;
+  const visible = isJobCategorySelected();
+  section.hidden = !visible;
+  section.style.display = visible ? "block" : "none";
+}
+
 async function loadArticle() {
   const articles = await apiRequest(API + "/articles");
 
@@ -450,6 +521,16 @@ async function loadArticle() {
 
   document.getElementById("category_id").value =
     originalArticle.category_id || "";
+
+  document.getElementById("job_title").value = originalArticle.job_title || "";
+  document.getElementById("hiring_organization").value = originalArticle.hiring_organization || "";
+  document.getElementById("hiring_organization_url").value = originalArticle.hiring_organization_url || "";
+  document.getElementById("date_posted").value = originalArticle.date_posted || "";
+  document.getElementById("valid_through").value = originalArticle.valid_through || "";
+  document.getElementById("job_locations").value = originalArticle.job_locations || "";
+  document.getElementById("application_url").value = originalArticle.application_url || "";
+  document.getElementById("employment_type").value = originalArticle.employment_type || "";
+  updateJobPostingSection();
 
   document.getElementById("status").value =
     originalArticle.status || "draft";
@@ -549,7 +630,10 @@ document.getElementById("slug").addEventListener("input", () => {
   clearTimeout(slugCheckTimer);
   slugCheckTimer = setTimeout(checkSlugAvailability, 350);
 });
-document.getElementById("category_id").addEventListener("change", updateSlugPreview);
+document.getElementById("category_id").addEventListener("change", () => {
+  updateSlugPreview();
+  updateJobPostingSection();
+});
 
 
 document.getElementById("imageFile").addEventListener("change", event => {
@@ -668,7 +752,17 @@ form.addEventListener("submit", async event => {
     category_id: document.getElementById("category_id").value || null,
     status: document.getElementById("status").value,
     meta_title: document.getElementById("meta_title").value.trim(),
-    meta_description: document.getElementById("meta_description").value.trim()
+    meta_description: document.getElementById("meta_description").value.trim(),
+    job_posting: isJobCategorySelected() ? {
+      job_title: document.getElementById("job_title").value.trim(),
+      hiring_organization: document.getElementById("hiring_organization").value.trim(),
+      hiring_organization_url: document.getElementById("hiring_organization_url").value.trim(),
+      date_posted: document.getElementById("date_posted").value,
+      valid_through: document.getElementById("valid_through").value,
+      job_locations: document.getElementById("job_locations").value.trim(),
+      application_url: document.getElementById("application_url").value.trim(),
+      employment_type: document.getElementById("employment_type").value
+    } : null
   };
 
   try {
