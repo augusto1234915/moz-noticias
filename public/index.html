@@ -66,6 +66,36 @@ header{
   color:var(--muted);
   margin-top:4px;
 }
+.site-search{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  width:min(340px,48%);
+}
+.site-search input{
+  width:100%;
+  min-width:0;
+  padding:11px 13px;
+  border:1px solid var(--border);
+  border-radius:8px;
+  background:#fff;
+  color:var(--text);
+  font:13px Arial,Helvetica,sans-serif;
+}
+.site-search button{
+  flex:0 0 auto;
+  padding:11px 14px;
+  border:0;
+  border-radius:8px;
+  background:var(--blue);
+  color:#fff;
+  font-size:12px;
+  font-weight:700;
+  cursor:pointer;
+}
+.site-search button:hover{background:#0645a5}
+.search-page>p{color:var(--muted);font-size:13px;margin:0 0 18px}
+.search-page .news-content h2{font-size:17px;line-height:1.4;margin:11px 0;color:var(--dark)}
 body > nav{
   background:var(--blue);
   color:#fff;
@@ -476,6 +506,11 @@ img{max-width:100%;height:auto}
   #leadNews,#leadNews>.loading,.lead-main{min-height:360px}
 }
 
+.site-search{box-sizing:border-box}
+@media(max-width:520px){
+  .header-inner{flex-wrap:wrap}
+  .site-search{width:100%}
+}
 </style>
 </head>
 
@@ -492,6 +527,10 @@ img{max-width:100%;height:auto}
       <a href="/" class="logo">MOZ <span>NOTÍCIAS</span></a>
       <div class="tagline">A informação que importa.</div>
     </div>
+    <form class="site-search" action="/" method="get" role="search" aria-label="Pesquisar no MOZ NOTÍCIAS">
+      <input id="siteSearchInput" type="search" name="q" maxlength="100" placeholder="Pesquisar notícias..." aria-label="Pesquisar notícias" required>
+      <button type="submit">Pesquisar</button>
+    </form>
   </div>
 </header>
 
