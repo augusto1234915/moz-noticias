@@ -310,6 +310,166 @@ async function ensureEditorialTables(env) {
   ]);
 }
 
+async function ensureJobPostingTable(env) {
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS article_job_details (
+    article_id INTEGER PRIMARY KEY,
+    job_title TEXT,
+    hiring_organization TEXT,
+    hiring_organization_url TEXT,
+    date_posted TEXT,
+    valid_through TEXT,
+    job_location TEXT,
+    job_region TEXT,
+    job_country TEXT,
+    application_url TEXT,
+    employment_type TEXT,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(article_id) REFERENCES articles(id) ON DELETE CASCADE
+  )`).run();
+}
+
+function isJobPostingCategory(category) {
+  const slug = makeSlug(category || "");
+  return ["emprego", "empregos", "vagas", "oportunidades-de-emprego"].includes(slug);
+}
+
+async function prepareJobPostingDetails(env, categoryId, data) {
+  if (!categoryId) return { isJobCategory: false, details: null };
+  const category = await env.DB.prepare("SELECT name, slug FROM categories WHERE id = ?").bind(categoryId).first();
+  if (!category || !isJobPostingCategory(category.slug || category.name)) {
+    return { isJobCategory: false, details: null };
+  }
+
+  const details = {
+    job_title: String(data.job_title || "").trim().slice(0, 180),
+    hiring_organization: String(data.hiring_organization || "").trim().slice(0, 180),
+    hiring_organization_url: String(data.hiring_organization_url || "").trim(),
+    date_posted: String(data.date_posted || "").trim(),
+    valid_through: String(data.valid_through || "").trim(),
+    job_location: String(data.job_location || "").trim().slice(0, 120),
+    job_region: String(data.job_region || "").trim().slice(0, 120),
+    job_country: String(data.job_country || "").trim().toUpperCase(),
+    application_url: String(data.application_url || "").trim(),
+    employment_type: String(data.employment_type || "").trim().toUpperCase()
+  };
+
+  for (const key of ["hiring_organization_url", "application_url"]) {
+    if (details[key] && !/^https:\/\/[^\s]+$/i.test(details[key])) {
+      return { error: "Os endereços da entidade recrutadora e da candidatura devem começar por https://." };
+    }
+  }
+  for (const key of ["date_posted", "valid_through"]) {
+    if (details[key] && (!/^\d{4}-\d{2}-\d{2}$/.test(details[key]) || Number.isNaN(Date.parse(details[key] + "T00:00:00Z")))) {
+      return { error: "As datas da vaga devem estar no formato AAAA-MM-DD." };
+    }
+  }
+  if (details.date_posted && details.valid_through && details.valid_through < details.date_posted) {
+    return { error: "O prazo de candidatura não pode ser anterior à data de publicação da vaga." };
+  }
+  if (details.job_country && !/^[A-Z]{2}$/.test(details.job_country)) {
+    return { error: "O país deve ser indicado pelo código ISO de duas letras, por exemplo MZ." };
+  }
+  const allowedTypes = new Set(["FULL_TIME", "PART_TIME", "CONTRACTOR", "TEMPORARY", "INTERN", "OTHER"]);
+  if (details.employment_type && !allowedTypes.has(details.employment_type)) {
+    return { error: "Selecciona um tipo de emprego válido." };
+  }
+  return { isJobCategory: true, details };
+}
+
+async function saveJobPostingDetails(env, articleId, prepared) {
+  await ensureJobPostingTable(env);
+  if (!prepared?.isJobCategory || !prepared.details) {
+    await env.DB.prepare("DELETE FROM article_job_details WHERE article_id = ?").bind(articleId).run();
+    return;
+  }
+  const d = prepared.details;
+  const hasAnyValue = Object.values(d).some(value => Boolean(value));
+  if (!hasAnyValue) {
+    await env.DB.prepare("DELETE FROM article_job_details WHERE article_id = ?").bind(articleId).run();
+    return;
+  }
+  await env.DB.prepare(`INSERT INTO article_job_details
+    (article_id, job_title, hiring_organization, hiring_organization_url, date_posted, valid_through, job_location, job_region, job_country, application_url, employment_type)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(article_id) DO UPDATE SET
+      job_title = excluded.job_title,
+      hiring_organization = excluded.hiring_organization,
+      hiring_organization_url = excluded.hiring_organization_url,
+      date_posted = excluded.date_posted,
+      valid_through = excluded.valid_through,
+      job_location = excluded.job_location,
+      job_region = excluded.job_region,
+      job_country = excluded.job_country,
+      application_url = excluded.application_url,
+      employment_type = excluded.employment_type,
+      updated_at = CURRENT_TIMESTAMP`).bind(
+        articleId, d.job_title || null, d.hiring_organization || null,
+        d.hiring_organization_url || null, d.date_posted || null,
+        d.valid_through || null, d.job_location || null, d.job_region || null,
+        d.job_country || null, d.application_url || null, d.employment_type || null
+      ).run();
+}
+
+function buildJobPosting(article, details, canonical) {
+  if (!details) return null;
+  const required = [
+    details.job_title, details.hiring_organization, details.date_posted,
+    details.job_location, details.job_country
+  ];
+  if (required.some(value => !String(value || "").trim())) return null;
+
+  const today = new Date().toISOString().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(details.date_posted) ||
+      Number.isNaN(Date.parse(details.date_posted + "T00:00:00Z")) ||
+      details.date_posted > today) return null;
+  if (details.valid_through && (
+      !/^\d{4}-\d{2}-\d{2}$/.test(details.valid_through) ||
+      Number.isNaN(Date.parse(details.valid_through + "T00:00:00Z")) ||
+      details.valid_through < today ||
+      details.valid_through < details.date_posted
+  )) return null;
+  if (!/^[A-Z]{2}$/.test(details.job_country)) return null;
+
+  const plainDescription = String(article.content || "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (plainDescription.length < 50) return null;
+
+  const jobPosting = {
+    "@type": "JobPosting",
+    title: details.job_title,
+    description: plainDescription,
+    datePosted: details.date_posted,
+    hiringOrganization: {
+      "@type": "Organization",
+      name: details.hiring_organization,
+      ...(details.hiring_organization_url ? { sameAs: details.hiring_organization_url } : {})
+    },
+    jobLocation: {
+      "@type": "Place",
+      address: {
+        "@type": "PostalAddress",
+        addressLocality: details.job_location,
+        ...(details.job_region ? { addressRegion: details.job_region } : {}),
+        addressCountry: details.job_country
+      }
+    },
+    url: canonical
+  };
+  if (details.valid_through) jobPosting.validThrough = details.valid_through + "T23:59:59Z";
+  if (details.employment_type) jobPosting.employmentType = details.employment_type;
+  if (details.application_url) jobPosting.applicationUrl = details.application_url;
+  return jobPosting;
+}
+
+
 async function recordPageView(env, pathname, pageType, pageTitle) {
   await ensureEditorialTables(env);
   const path = String(pathname || "/").split("?")[0].slice(0, 500) || "/";
@@ -712,6 +872,10 @@ async function renderArticlePage(request, env, article) {
     }
   }
 
+  await ensureJobPostingTable(env);
+  const jobDetails = isJobPostingCategory(article.category_slug || article.category)
+    ? await env.DB.prepare("SELECT * FROM article_job_details WHERE article_id = ?").bind(article.id).first()
+    : null;
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": [
@@ -756,6 +920,8 @@ async function renderArticlePage(request, env, article) {
       }
     ]
   };
+  const jobPosting = buildJobPosting(article, jobDetails, canonical);
+  if (jobPosting) jsonLd["@graph"].push(jobPosting);
   const response = await siteTemplate(request, env);
   let html = await response.text();
   const articleMarkup = renderArticleMarkup(article, canonical, related, popular);
@@ -1151,11 +1317,16 @@ async function adminRouter(request, env, url) {
 
   // Listar notícias
   if (path === "/api/admin/articles" && method === "GET") {
+    await ensureJobPostingTable(env);
     const result = await env.DB.prepare(`
-      SELECT a.*, c.name AS category, x.related_url
+      SELECT a.*, c.name AS category, x.related_url,
+             j.job_title, j.hiring_organization, j.hiring_organization_url,
+             j.date_posted, j.valid_through, j.job_location, j.job_region,
+             j.job_country, j.application_url, j.employment_type
       FROM articles a
       LEFT JOIN categories c ON a.category_id = c.id
       LEFT JOIN article_extras x ON x.article_id = a.id
+      LEFT JOIN article_job_details j ON j.article_id = a.id
       ORDER BY a.created_at DESC
     `).all();
 
@@ -1212,6 +1383,8 @@ async function adminRouter(request, env, url) {
         error: "A categoria seleccionada não existe."
       }, 400);
     }
+    const preparedJobDetails = await prepareJobPostingDetails(env, categoryId, data);
+    if (preparedJobDetails.error) return json({ success: false, error: preparedJobDetails.error }, 400);
 
     const baseSlug = makeSlug(data.slug || title);
 
@@ -1259,6 +1432,7 @@ async function adminRouter(request, env, url) {
     } else {
       await env.DB.prepare("DELETE FROM article_extras WHERE article_id = ?").bind(result.meta.last_row_id).run();
     }
+    await saveJobPostingDetails(env, result.meta.last_row_id, preparedJobDetails);
 
     return json({
       success: true,
@@ -1323,6 +1497,8 @@ async function adminRouter(request, env, url) {
         error: "A categoria seleccionada não existe."
       }, 400);
     }
+    const preparedJobDetails = await prepareJobPostingDetails(env, categoryId, data);
+    if (preparedJobDetails.error) return json({ success: false, error: preparedJobDetails.error }, 400);
 
     // O slug pode ser alterado enquanto a notícia nunca foi publicada.
     // Depois da primeira publicação, o endereço fica permanente.
@@ -1377,6 +1553,7 @@ async function adminRouter(request, env, url) {
     } else {
       await env.DB.prepare("DELETE FROM article_extras WHERE article_id = ?").bind(id).run();
     }
+    await saveJobPostingDetails(env, id, preparedJobDetails);
 
     return json({
       success: true,
@@ -1390,6 +1567,7 @@ async function adminRouter(request, env, url) {
   if (articleMatch && method === "DELETE") {
     const id = Number(articleMatch[1]);
     await env.DB.prepare("DELETE FROM article_extras WHERE article_id = ?").bind(id).run();
+    await env.DB.prepare("DELETE FROM article_job_details WHERE article_id = ?").bind(id).run();
     await env.DB.prepare("DELETE FROM article_stats WHERE article_id = ?").bind(id).run();
 
     const result = await env.DB.prepare(
