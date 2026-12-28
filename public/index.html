@@ -66,6 +66,13 @@ header{
   color:var(--muted);
   margin-top:4px;
 }
+.site-search{display:flex;align-items:center;gap:7px;max-width:390px;width:100%}
+.site-search input{min-width:0;flex:1;height:40px;padding:0 12px;border:1px solid var(--border);border-radius:7px;font:14px Arial,sans-serif;color:var(--text);background:#fff}
+.site-search input:focus{outline:2px solid #9bb8e8;outline-offset:1px}
+.site-search button{height:40px;padding:0 15px;border:0;border-radius:7px;background:var(--blue);color:#fff;font-size:13px;font-weight:700;cursor:pointer}
+.site-search button:hover{background:#0645a5}
+@media(max-width:520px){.header-inner{flex-wrap:wrap}.site-search{max-width:none}.site-search input{height:38px}.site-search button{height:38px}}
+
 body > nav{
   background:var(--blue);
   color:#fff;
@@ -492,6 +499,10 @@ img{max-width:100%;height:auto}
       <a href="/" class="logo">MOZ <span>NOTÍCIAS</span></a>
       <div class="tagline">A informação que importa.</div>
     </div>
+    <form id="siteSearchForm" class="site-search" role="search">
+      <input id="siteSearchInput" type="search" placeholder="Pesquisar notícias..." aria-label="Pesquisar notícias">
+      <button type="submit" aria-label="Pesquisar">Pesquisar</button>
+    </form>
   </div>
 </header>
 
@@ -955,6 +966,44 @@ async function loadArticle(slug){
       </div>
     `;
   }
+}
+
+// Pesquisa global de notícias, usando a API pública já existente.
+const siteSearchForm = $("siteSearchForm");
+if(siteSearchForm){
+  siteSearchForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const query = $("siteSearchInput").value.trim();
+    if(!query) return;
+    $("articleView").hidden = true;
+    $("homeView").hidden = false;
+    $("homeView").innerHTML = `
+      <div class="section-title"><h2>Resultados da pesquisa</h2></div>
+      <div class="news-grid" id="siteSearchResults"><div class="loading">A pesquisar notícias...</div></div>
+    `;
+    try{
+      const articles = await getArticles();
+      const needle = query.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();
+      const matches = (Array.isArray(articles) ? articles : []).filter(item => {
+        const content = String(item.content || "").replace(/<[^>]*>/g," ");
+        const haystack = [item.title,item.summary,content,item.category].join(" ")
+          .normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();
+        return haystack.includes(needle);
+      });
+      const results = $("siteSearchResults");
+      if(results){
+        results.innerHTML = matches.length
+          ? matches.map(card).join("")
+          : '<div class="empty">Não foram encontradas notícias para esta pesquisa.</div>';
+      }
+      const heading = $("homeView").querySelector(".section-title h2");
+      if(heading) heading.textContent = `Pesquisa: “${query}” — ${matches.length} resultado(s)`;
+      window.scrollTo({top:0,behavior:"smooth"});
+    }catch(error){
+      const results = $("siteSearchResults");
+      if(results) results.innerHTML = '<div class="empty">Não foi possível realizar a pesquisa. Tente novamente.</div>';
+    }
+  });
 }
 
 initializeBreakingTicker();
