@@ -797,8 +797,8 @@ form.addEventListener("submit", async event => {
     if (!data.title || !contentEditor.innerText.trim()) {
       throw new Error("O título e o conteúdo são obrigatórios.");
     }
-    if (data.status === "scheduled" && (!data.scheduled_at || new Date(data.scheduled_at).getTime() <= Date.now())) {
-      throw new Error("Escolhe uma data e hora futura para a publicação agendada.");
+    if (data.status === "scheduled" && !data.scheduled_at) {
+      throw new Error("Escolhe a data e a hora da publicação agendada.");
     }
     if (data.title.length > 250 || data.summary.length > 300) {
       throw new Error("Verifica os limites de caracteres do título e do subtítulo.");
