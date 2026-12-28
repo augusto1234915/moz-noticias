@@ -530,8 +530,8 @@ async function loadArticle() {
     originalArticle.status || "draft";
   if (originalArticle.scheduled_at) {
     const scheduledDate = new Date(originalArticle.scheduled_at);
-    const localDate = new Date(scheduledDate.getTime() - scheduledDate.getTimezoneOffset() * 60000);
-    document.getElementById("scheduled_at").value = localDate.toISOString().slice(0, 16);
+    const maputoDate = new Date(scheduledDate.getTime() + 2 * 60 * 60000);
+    document.getElementById("scheduled_at").value = maputoDate.toISOString().slice(0, 16);
   }
   updateScheduledAtVisibility();
 
@@ -781,7 +781,7 @@ form.addEventListener("submit", async event => {
     category_id: document.getElementById("category_id").value || null,
     status: document.getElementById("status").value,
     scheduled_at: document.getElementById("scheduled_at").value
-      ? new Date(document.getElementById("scheduled_at").value).toISOString()
+      ? new Date(document.getElementById("scheduled_at").value + ":00+02:00").toISOString()
       : null,
     meta_title: document.getElementById("meta_title").value.trim(),
     meta_description: document.getElementById("meta_description").value.trim()
