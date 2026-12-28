@@ -1044,6 +1044,14 @@ async function verifyTurnstile(token, request, env) {
   return { ok: true };
 }
 
+async function ensureScheduledPublishingTable(env) {
+  const columns = await env.DB.prepare("PRAGMA table_info(articles)").all();
+  const hasScheduledAt = (columns.results || []).some(column => column.name === "scheduled_at");
+  if (!hasScheduledAt) {
+    await env.DB.prepare("ALTER TABLE articles ADD COLUMN scheduled_at TEXT").run();
+  }
+}
+
 async function adminRouter(request, env, url) {
   const path = url.pathname;
   const method = request.method;
@@ -1221,6 +1229,7 @@ async function adminRouter(request, env, url) {
   }
 
   await ensureEditorialTables(env);
+  await ensureScheduledPublishingTable(env);
 
 
   // Moderação de comentários, disponível apenas a administradores autenticados.
@@ -1363,7 +1372,11 @@ async function adminRouter(request, env, url) {
     const summary = String(data.summary || "").trim();
     const image = String(data.image_url || "").trim();
     const relatedUrl = normalizeRelatedArticleUrl(data.related_url);
-    const status = data.status === "published" ? "published" : "draft";
+    const status = ["published", "scheduled"].includes(data.status) ? data.status : "draft";
+    const scheduledAt = status === "scheduled" ? String(data.scheduled_at || "").trim() : null;
+    if (status === "scheduled" && (!scheduledAt || !Number.isFinite(Date.parse(scheduledAt)) || Date.parse(scheduledAt) <= Date.now())) {
+      return json({ success: false, error: "Indica uma data e hora futura válida para agendar a publicação." }, 400);
+    }
     const categoryId = Number(data.category_id) || null;
 
     if (relatedUrl === null) return json({ success: false, error: "O link Leia também deve ser uma publicação do MOZ NOTÍCIAS, no formato https://www.moznoticias.com/categoria/noticia/." }, 400);
@@ -1416,8 +1429,8 @@ async function adminRouter(request, env, url) {
 
     const result = await env.DB.prepare(`
       INSERT INTO articles
-      (title, slug, summary, content, image_url, category_id, author, status, meta_title, meta_description, published_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (title, slug, summary, content, image_url, category_id, author, status, meta_title, meta_description, published_at, scheduled_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).bind(
       title,
       slug,
@@ -1429,7 +1442,8 @@ async function adminRouter(request, env, url) {
       status,
       String(data.meta_title || title).slice(0, 250),
       String(data.meta_description || summary).slice(0, 320),
-      publishedAt
+      publishedAt,
+      scheduledAt
     ).run();
 
     if (relatedUrl) {
@@ -1464,7 +1478,11 @@ async function adminRouter(request, env, url) {
     const summary = String(data.summary || "").trim();
     const image = String(data.image_url || "").trim();
     const relatedUrl = normalizeRelatedArticleUrl(data.related_url);
-    const status = data.status === "published" ? "published" : "draft";
+    const status = ["published", "scheduled"].includes(data.status) ? data.status : "draft";
+    const scheduledAt = status === "scheduled" ? String(data.scheduled_at || "").trim() : null;
+    if (status === "scheduled" && (!scheduledAt || !Number.isFinite(Date.parse(scheduledAt)) || Date.parse(scheduledAt) <= Date.now())) {
+      return json({ success: false, error: "Indica uma data e hora futura válida para agendar a publicação." }, 400);
+    }
     const categoryId = Number(data.category_id) || null;
 
     if (relatedUrl === null) return json({ success: false, error: "O link Leia também deve ser uma publicação do MOZ NOTÍCIAS, no formato https://www.moznoticias.com/categoria/noticia/." }, 400);
@@ -1485,7 +1503,7 @@ async function adminRouter(request, env, url) {
     }
 
     const existing = await env.DB.prepare(
-      "SELECT id, slug, published_at, status FROM articles WHERE id = ?"
+      "SELECT id, slug, published_at, status, scheduled_at FROM articles WHERE id = ?"
     ).bind(id).first();
 
     if (!existing) {
@@ -1521,7 +1539,7 @@ async function adminRouter(request, env, url) {
 
     const publishedAt = status === "published"
       ? (existing.published_at || new Date().toISOString())
-      : existing.published_at;
+      : status === "scheduled" ? null : existing.published_at;
 
     await env.DB.prepare(`
       UPDATE articles SET
@@ -1536,6 +1554,7 @@ async function adminRouter(request, env, url) {
         meta_title = ?,
         meta_description = ?,
         published_at = ?,
+        scheduled_at = ?,
         updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
     `).bind(
@@ -1550,6 +1569,7 @@ async function adminRouter(request, env, url) {
       String(data.meta_title || title).slice(0, 250),
       String(data.meta_description || summary).slice(0, 320),
       publishedAt,
+      scheduledAt,
       id
     ).run();
 
@@ -2094,5 +2114,19 @@ export default {
         error: error.message || "Erro desconhecido"
       }, 500);
     }
+  },
+  async scheduled(controller, env, ctx) {
+    await ensureScheduledPublishingTable(env);
+    const result = await env.DB.prepare(`
+      UPDATE articles
+      SET status = 'published',
+          published_at = scheduled_at,
+          scheduled_at = NULL,
+          updated_at = CURRENT_TIMESTAMP
+      WHERE status = 'scheduled'
+        AND scheduled_at IS NOT NULL
+        AND datetime(scheduled_at) <= datetime('now')
+    `).run();
+    console.log("Publicações agendadas processadas:", result.meta?.changes || 0);
   }
 };
