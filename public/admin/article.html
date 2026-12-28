@@ -356,8 +356,14 @@ input:focus,textarea:focus,select:focus{outline:3px solid #0755c91a;border-color
           <label for="status">Estado da publicação</label>
           <select id="status">
             <option value="draft">Rascunho</option>
-            <option value="published">Publicado</option>
+            <option value="published">Publicar imediatamente</option>
+            <option value="scheduled">Agendar publicação</option>
           </select>
+        </div>
+        <div class="field" id="scheduledAtField" style="display:none">
+          <label for="scheduled_at">Data e hora da publicação *</label>
+          <input type="datetime-local" id="scheduled_at">
+          <div class="help">A hora é interpretada no horário de Moçambique (UTC+2). A publicação será processada automaticamente, normalmente dentro de um minuto após a hora escolhida.</div>
         </div>
 
       </div>
@@ -522,6 +528,12 @@ async function loadArticle() {
 
   document.getElementById("status").value =
     originalArticle.status || "draft";
+  if (originalArticle.scheduled_at) {
+    const scheduledDate = new Date(originalArticle.scheduled_at);
+    const localDate = new Date(scheduledDate.getTime() - scheduledDate.getTimezoneOffset() * 60000);
+    document.getElementById("scheduled_at").value = localDate.toISOString().slice(0, 16);
+  }
+  updateScheduledAtVisibility();
 
   document.getElementById("meta_title").value =
     originalArticle.meta_title || "";
@@ -618,6 +630,15 @@ document.getElementById("slug").addEventListener("input", () => {
   clearTimeout(slugCheckTimer);
   slugCheckTimer = setTimeout(checkSlugAvailability, 350);
 });
+function updateScheduledAtVisibility() {
+  const isScheduled = document.getElementById("status").value === "scheduled";
+  const field = document.getElementById("scheduledAtField");
+  const input = document.getElementById("scheduled_at");
+  field.style.display = isScheduled ? "block" : "none";
+  input.required = isScheduled;
+}
+document.getElementById("status").addEventListener("change", updateScheduledAtVisibility);
+
 function updateJobFieldsVisibility() {
   const select = document.getElementById("category_id");
   const selected = select.options[select.selectedIndex];
@@ -716,6 +737,7 @@ async function initialize() {
     await loadCategories();
     updateSlugPreview();
     updateJobFieldsVisibility();
+    updateScheduledAtVisibility();
 
     if (articleId) {
       await loadArticle();
@@ -758,6 +780,9 @@ form.addEventListener("submit", async event => {
     image_url: uploadedImageUrl,
     category_id: document.getElementById("category_id").value || null,
     status: document.getElementById("status").value,
+    scheduled_at: document.getElementById("scheduled_at").value
+      ? new Date(document.getElementById("scheduled_at").value).toISOString()
+      : null,
     meta_title: document.getElementById("meta_title").value.trim(),
     meta_description: document.getElementById("meta_description").value.trim()
   };
@@ -771,6 +796,9 @@ form.addEventListener("submit", async event => {
     document.getElementById("content").value = data.content;
     if (!data.title || !contentEditor.innerText.trim()) {
       throw new Error("O título e o conteúdo são obrigatórios.");
+    }
+    if (data.status === "scheduled" && (!data.scheduled_at || new Date(data.scheduled_at).getTime() <= Date.now())) {
+      throw new Error("Escolhe uma data e hora futura para a publicação agendada.");
     }
     if (data.title.length > 250 || data.summary.length > 300) {
       throw new Error("Verifica os limites de caracteres do título e do subtítulo.");
