@@ -1855,7 +1855,22 @@ export default {
       if (adminAssetPath && (request.method === "GET" || request.method === "HEAD")) {
         const adminAssetUrl = new URL(adminAssetPath + url.search, "https://www.moznoticias.com");
         const adminAssetRequest = new Request(adminAssetUrl.toString(), request);
-        return await env.ASSETS.fetch(adminAssetRequest);
+        const adminAssetResponse = await env.ASSETS.fetch(adminAssetRequest);
+        const adminHeaders = new Headers(adminAssetResponse.headers);
+        const adminContentType = adminHeaders.get("Content-Type") || "text/html";
+
+        if (adminContentType.toLowerCase().includes("text/html")) {
+          adminHeaders.set("Content-Type", "text/html; charset=utf-8");
+        }
+
+        return new Response(
+          request.method === "HEAD" ? null : adminAssetResponse.body,
+          {
+            status: adminAssetResponse.status,
+            statusText: adminAssetResponse.statusText,
+            headers: adminHeaders
+          }
+        );
       }
 
 
