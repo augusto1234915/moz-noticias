@@ -1934,6 +1934,56 @@ export default {
         return json({ success: true, message: "Comentário recebido. Será publicado depois da aprovação da equipa editorial." }, 201);
       }
 
+      // Pesquisa pública: consulta todas as notícias publicadas e ordena por relevância.
+      if (url.pathname === "/api/search" && request.method === "GET") {
+        const query = String(url.searchParams.get("q") || "").trim().slice(0, 120);
+        if (!query) return json({ results: [] });
+        const normalizeSearchText = value => String(value || "")
+          .replace(/<[^>]*>/g, " ")
+          .replace(/&nbsp;|&#160;/gi, " ")
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, " ")
+          .trim();
+        const terms = [...new Set(normalizeSearchText(query).split(/\s+/).filter(Boolean))];
+        if (!terms.length) return json({ results: [] });
+        const rows = await env.DB.prepare(`
+          SELECT a.id, a.title, a.slug, a.summary, a.content, a.image_url,
+                 a.author, a.published_at, c.name AS category,
+                 c.slug AS category_slug
+          FROM articles a
+          LEFT JOIN categories c ON a.category_id = c.id
+          WHERE a.status = 'published'
+          ORDER BY COALESCE(a.published_at, a.created_at) DESC
+        `).all();
+        const results = (rows.results || []).map(article => {
+          const title = normalizeSearchText(article.title);
+          const summary = normalizeSearchText(article.summary);
+          const content = normalizeSearchText(article.content);
+          const category = normalizeSearchText(article.category);
+          const haystack = [title, summary, content, category].join(" ");
+          if (!terms.every(term => haystack.includes(term))) return null;
+          let score = 0;
+          for (const term of terms) {
+            if (title.includes(term)) score += 12;
+            if (summary.includes(term)) score += 6;
+            if (category.includes(term)) score += 4;
+            if (content.includes(term)) score += 1;
+          }
+          if (title.includes(normalizeSearchText(query))) score += 10;
+          return { article, score };
+        }).filter(Boolean)
+          .sort((a, b) => b.score - a.score ||
+            String(b.article.published_at || "").localeCompare(String(a.article.published_at || "")))
+          .slice(0, 100)
+          .map(item => {
+            const { content, ...article } = item.article;
+            return article;
+          });
+        return json({ results });
+      }
+
       // Lista pública: apenas notícias publicadas.
       if (url.pathname === "/api/articles" && request.method === "GET") {
         const result = await env.DB.prepare(`
