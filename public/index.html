@@ -982,14 +982,10 @@ if(siteSearchForm){
       <div class="news-grid" id="siteSearchResults"><div class="loading">A pesquisar notícias...</div></div>
     `;
     try{
-      const articles = await getArticles();
-      const needle = query.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();
-      const matches = (Array.isArray(articles) ? articles : []).filter(item => {
-        const content = String(item.content || "").replace(/<[^>]*>/g," ");
-        const haystack = [item.title,item.summary,content,item.category].join(" ")
-          .normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();
-        return haystack.includes(needle);
-      });
+      const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`, {cache:"no-store"});
+      if(!response.ok) throw new Error("Falha na pesquisa");
+      const data = await response.json();
+      const matches = Array.isArray(data.results) ? data.results : [];
       const results = $("siteSearchResults");
       if(results){
         results.innerHTML = matches.length
