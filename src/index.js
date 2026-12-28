@@ -358,9 +358,14 @@ async function prepareJobPostingDetails(env, categoryId, data) {
       return { error: "Os endereços da entidade recrutadora e da candidatura devem começar por https://." };
     }
   }
+  const isValidIsoDate = value => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const parsed = new Date(value + "T00:00:00Z");
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  };
   for (const key of ["date_posted", "valid_through"]) {
-    if (details[key] && (!/^\d{4}-\d{2}-\d{2}$/.test(details[key]) || Number.isNaN(Date.parse(details[key] + "T00:00:00Z")))) {
-      return { error: "As datas da vaga devem estar no formato AAAA-MM-DD." };
+    if (details[key] && !isValidIsoDate(details[key])) {
+      return { error: "As datas da vaga devem estar no formato AAAA-MM-DD e corresponder a datas reais." };
     }
   }
   if (details.date_posted && details.valid_through && details.valid_through < details.date_posted) {
@@ -419,12 +424,14 @@ function buildJobPosting(article, details, canonical) {
   if (required.some(value => !String(value || "").trim())) return null;
 
   const today = new Date().toISOString().slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(details.date_posted) ||
-      Number.isNaN(Date.parse(details.date_posted + "T00:00:00Z")) ||
-      details.date_posted > today) return null;
+  const isValidIsoDate = value => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const parsed = new Date(value + "T00:00:00Z");
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  };
+  if (!isValidIsoDate(details.date_posted) || details.date_posted > today) return null;
   if (details.valid_through && (
-      !/^\d{4}-\d{2}-\d{2}$/.test(details.valid_through) ||
-      Number.isNaN(Date.parse(details.valid_through + "T00:00:00Z")) ||
+      !isValidIsoDate(details.valid_through) ||
       details.valid_through < today ||
       details.valid_through < details.date_posted
   )) return null;
@@ -465,7 +472,6 @@ function buildJobPosting(article, details, canonical) {
   };
   if (details.valid_through) jobPosting.validThrough = details.valid_through + "T23:59:59Z";
   if (details.employment_type) jobPosting.employmentType = details.employment_type;
-  if (details.application_url) jobPosting.applicationUrl = details.application_url;
   return jobPosting;
 }
 
@@ -1566,6 +1572,7 @@ async function adminRouter(request, env, url) {
   // Apagar notícia
   if (articleMatch && method === "DELETE") {
     const id = Number(articleMatch[1]);
+    await ensureJobPostingTable(env);
     await env.DB.prepare("DELETE FROM article_extras WHERE article_id = ?").bind(id).run();
     await env.DB.prepare("DELETE FROM article_job_details WHERE article_id = ?").bind(id).run();
     await env.DB.prepare("DELETE FROM article_stats WHERE article_id = ?").bind(id).run();
