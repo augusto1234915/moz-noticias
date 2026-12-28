@@ -100,7 +100,7 @@ const categoryFilter=document.getElementById("categoryFilter");
 const statusFilter=document.getElementById("statusFilter");
 let allArticles=[];
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-function date(v){if(!v)return "—";const d=new Date(String(v).includes("T")?v:String(v).replace(" ","T")+"Z");return Number.isNaN(d.getTime())?"—":d.toLocaleString("pt-MZ",{dateStyle:"short",timeStyle:"short"});}
+function date(v){if(!v)return "—";const d=new Date(String(v).includes("T")?v:String(v).replace(" ","T")+"Z");return Number.isNaN(d.getTime())?"—":d.toLocaleString("pt-MZ",{dateStyle:"short",timeStyle:"short",timeZone:"Africa/Maputo"});}
 async function checkSession(){
  const r=await fetch("/api/admin/me",{credentials:"same-origin",cache:"no-store"});
  if(!r.ok){location.href="/admin/";return false;}return true;
