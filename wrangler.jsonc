@@ -19,6 +19,9 @@
       "database_id": "6dd18e60-ad53-4b49-8c99-4ed704123df4"
     }
   ],
+  "triggers": {
+    "crons": ["* * * * *"]
+  },
   "vars": {
     "TURNSTILE_SITE_KEY": "0x4AAAAAAGzTwaqcZbor3dBs",
     "TURNSTILE_HOSTNAMES": "moznoticias.com,www.moznoticias.com"
