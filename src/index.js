@@ -1942,11 +1942,11 @@ export default {
           .replace(/<[^>]*>/g, " ")
           .replace(/&nbsp;|&#160;/gi, " ")
           .normalize("NFD")
-          .replace(/[\\u0300-\\u036f]/g, "")
+          .replace(/[\u0300-\u036f]/g, "")
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, " ")
           .trim();
-        const terms = [...new Set(normalizeSearchText(query).split(/\\s+/).filter(Boolean))];
+        const terms = [...new Set(normalizeSearchText(query).split(/\s+/).filter(Boolean))];
         if (!terms.length) return json({ results: [] });
         const rows = await env.DB.prepare(`
           SELECT a.id, a.title, a.slug, a.summary, a.content, a.image_url,
