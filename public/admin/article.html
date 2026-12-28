@@ -273,6 +273,64 @@ input:focus,textarea:focus,select:focus{outline:3px solid #0755c91a;border-color
         <div class="help">Opcional. O link será apresentado no final do artigo como “Leia também”. Usa o endereço de outra notícia publicada no MOZ NOTÍCIAS.</div>
       </div>
 
+      <section id="jobPostingFields" class="field" style="display:none;border:1px solid #d7dfeb;border-radius:10px;padding:16px;background:#f8fafc">
+        <h2 style="margin:0 0 8px;font-size:18px">Dados da vaga — Google JobPosting</h2>
+        <p class="help">Preenche apenas com informações confirmadas no anúncio oficial. O código estruturado só será publicado quando os campos essenciais estiverem completos e válidos.</p>
+        <div class="field">
+          <label for="job_title">Nome do cargo</label>
+          <input type="text" id="job_title" maxlength="180" placeholder="Ex.: Técnico de Contabilidade">
+        </div>
+        <div class="field">
+          <label for="hiring_organization">Entidade recrutadora</label>
+          <input type="text" id="hiring_organization" maxlength="180" placeholder="Nome oficial da instituição ou empresa">
+        </div>
+        <div class="field">
+          <label for="hiring_organization_url">Site oficial da entidade (opcional)</label>
+          <input type="url" id="hiring_organization_url" placeholder="https://...">
+        </div>
+        <div class="grid">
+          <div class="field">
+            <label for="date_posted">Data original do anúncio</label>
+            <input type="date" id="date_posted">
+          </div>
+          <div class="field">
+            <label for="valid_through">Prazo de candidatura (opcional)</label>
+            <input type="date" id="valid_through">
+          </div>
+        </div>
+        <div class="grid">
+          <div class="field">
+            <label for="job_location">Localidade / cidade</label>
+            <input type="text" id="job_location" maxlength="120" placeholder="Ex.: Maputo">
+          </div>
+          <div class="field">
+            <label for="job_region">Província / região (opcional)</label>
+            <input type="text" id="job_region" maxlength="120" placeholder="Ex.: Maputo">
+          </div>
+        </div>
+        <div class="field">
+          <label for="job_country">País — código ISO de duas letras</label>
+          <input type="text" id="job_country" maxlength="2" placeholder="MZ" autocapitalize="characters">
+          <div class="help">Exemplos: MZ (Moçambique), ZA (África do Sul), PT (Portugal). Não será assumido automaticamente.</div>
+        </div>
+        <div class="field">
+          <label for="application_url">Link oficial para candidatura (opcional)</label>
+          <input type="url" id="application_url" placeholder="https://...">
+        </div>
+        <div class="field">
+          <label for="employment_type">Tipo de emprego (opcional)</label>
+          <select id="employment_type">
+            <option value="">Não indicado</option>
+            <option value="FULL_TIME">Tempo inteiro</option>
+            <option value="PART_TIME">Tempo parcial</option>
+            <option value="CONTRACTOR">Contrato / prestação de serviços</option>
+            <option value="TEMPORARY">Temporário</option>
+            <option value="INTERN">Estágio</option>
+            <option value="OTHER">Outro</option>
+          </select>
+        </div>
+      </section>
+
       <div class="field">
         <label for="imageFile">Imagem da notícia</label>
         <div class="upload-box">
@@ -450,6 +508,17 @@ async function loadArticle() {
 
   document.getElementById("category_id").value =
     originalArticle.category_id || "";
+  document.getElementById("job_title").value = originalArticle.job_title || "";
+  document.getElementById("hiring_organization").value = originalArticle.hiring_organization || "";
+  document.getElementById("hiring_organization_url").value = originalArticle.hiring_organization_url || "";
+  document.getElementById("date_posted").value = originalArticle.date_posted || "";
+  document.getElementById("valid_through").value = originalArticle.valid_through || "";
+  document.getElementById("job_location").value = originalArticle.job_location || "";
+  document.getElementById("job_region").value = originalArticle.job_region || "";
+  document.getElementById("job_country").value = originalArticle.job_country || "";
+  document.getElementById("application_url").value = originalArticle.application_url || "";
+  document.getElementById("employment_type").value = originalArticle.employment_type || "";
+  updateJobFieldsVisibility();
 
   document.getElementById("status").value =
     originalArticle.status || "draft";
@@ -549,7 +618,18 @@ document.getElementById("slug").addEventListener("input", () => {
   clearTimeout(slugCheckTimer);
   slugCheckTimer = setTimeout(checkSlugAvailability, 350);
 });
-document.getElementById("category_id").addEventListener("change", updateSlugPreview);
+function updateJobFieldsVisibility() {
+  const select = document.getElementById("category_id");
+  const selected = select.options[select.selectedIndex];
+  const categorySlug = slugify((selected && (selected.dataset.slug || selected.textContent)) || "");
+  const isJobCategory = ["emprego", "empregos", "vagas", "oportunidades-de-emprego"].includes(categorySlug);
+  document.getElementById("jobPostingFields").style.display = isJobCategory ? "block" : "none";
+}
+
+document.getElementById("category_id").addEventListener("change", () => {
+  updateSlugPreview();
+  updateJobFieldsVisibility();
+});
 
 
 document.getElementById("imageFile").addEventListener("change", event => {
@@ -635,6 +715,7 @@ async function initialize() {
     await checkSession();
     await loadCategories();
     updateSlugPreview();
+    updateJobFieldsVisibility();
 
     if (articleId) {
       await loadArticle();
@@ -663,6 +744,16 @@ form.addEventListener("submit", async event => {
     summary: document.getElementById("summary").value.trim(),
     content: contentEditor.innerHTML.trim(),
     related_url: document.getElementById("related_url").value.trim(),
+    job_title: document.getElementById("job_title").value.trim(),
+    hiring_organization: document.getElementById("hiring_organization").value.trim(),
+    hiring_organization_url: document.getElementById("hiring_organization_url").value.trim(),
+    date_posted: document.getElementById("date_posted").value,
+    valid_through: document.getElementById("valid_through").value,
+    job_location: document.getElementById("job_location").value.trim(),
+    job_region: document.getElementById("job_region").value.trim(),
+    job_country: document.getElementById("job_country").value.trim().toUpperCase(),
+    application_url: document.getElementById("application_url").value.trim(),
+    employment_type: document.getElementById("employment_type").value,
     author: document.getElementById("author").value.trim() || "Eliseu Raimundo",
     image_url: uploadedImageUrl,
     category_id: document.getElementById("category_id").value || null,
