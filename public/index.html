@@ -502,6 +502,14 @@ img{max-width:100%;height:auto}
   #leadNews,#leadNews>.loading,.lead-main{min-height:360px}
 }
 
+
+/* Destaque único com rotação automática de cinco segundos. */
+.lead-layout{display:block}
+.lead-side{display:none!important}
+.lead-main{display:block;width:100%;min-height:440px}
+.lead-copy p{display:block}
+@media(max-width:800px){.lead-main{min-height:360px}}
+@media(max-width:520px){.lead-main{min-height:360px}}
 </style>
 </head>
 
@@ -685,7 +693,7 @@ function leadCard(article, main = false){
   const imageFallback = !main && imageUrl !== article.image_url ? ` onerror="this.onerror=null;this.src='${escapeHTML(article.image_url)}'"` : "";
   const image = article.image_url ? `<img src="${escapeHTML(imageUrl)}"${imageFallback} width="${main ? 1200 : 640}" height="${main ? 675 : 480}" alt="${escapeHTML(article.title)}" loading="${main ? "eager" : "lazy"}" decoding="async" ${main ? 'fetchpriority="high"':""}>` : "";
   if(main){
-    return `<a class="lead-main" href="${href}" aria-label="Ler: ${escapeHTML(article.title)}">${image}<div class="lead-copy"><span class="lead-kicker">EM DESTAQUE</span><h1>${escapeHTML(article.title)}</h1></div></a>`;
+    return `<a class="lead-main" href="${href}" aria-label="Ler: ${escapeHTML(article.title)}">${image}<div class="lead-copy"><span class="lead-kicker">EM DESTAQUE</span><h1>${escapeHTML(article.title)}</h1><p>${escapeHTML(article.summary || "")}</p></div></a>`;
   }
   return `<a class="lead-small" href="${href}">${image}<div class="lead-small-copy"><span class="category">${escapeHTML(categoryName(article))}</span><h2>${escapeHTML(article.title)}</h2><time>${escapeHTML(formatDate(article.published_at))}</time></div></a>`;
 }
@@ -766,6 +774,37 @@ async function initializeBreakingTicker(){
     console.error("Última hora:",error);
     ticker.textContent="Acompanhe as últimas actualizações no MOZ NOTÍCIAS.";
     ticker.href="/";
+  }
+}
+
+// Destaque editorial: notícias aleatórias, fora das 12 mais recentes.
+async function initializeLeadCarousel(){
+  const host = $("leadNews");
+  if(!host) return;
+  try{
+    const articles = await getArticles();
+    const pool = Array.isArray(articles)
+      ? articles.filter(item => item && item.slug && item.title && item.image_url)
+      : [];
+    const candidates = pool.length > 12 ? pool.slice(12) : pool;
+    if(!candidates.length) return;
+    const shuffled = [...candidates];
+    for(let i=shuffled.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];
+    }
+    let index = 0;
+    const showNext = () => {
+      host.innerHTML = leadCard(shuffled[index], true);
+      index = (index + 1) % shuffled.length;
+    };
+    if(window.mozLeadRotation) clearInterval(window.mozLeadRotation);
+    showNext();
+    if(shuffled.length > 1){
+      window.mozLeadRotation = setInterval(showNext, 5000);
+    }
+  }catch(error){
+    console.error("Destaque editorial:", error);
   }
 }
 
@@ -1022,6 +1061,7 @@ if(siteSearchForm){
 }
 
 initializeBreakingTicker();
+initializeLeadCarousel();
 
 const pathParts = location.pathname.split("/").filter(Boolean);
 const legacyParams = new URLSearchParams(location.search);
