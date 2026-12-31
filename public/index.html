@@ -503,7 +503,25 @@ img{max-width:100%;height:auto}
 }
 
 
-/* Destaque único com rotação automática de cinco segundos. */
+/* Destaque único com rotação automática e controlos manuais. */
+.lead-carousel{position:relative}
+.lead-control{
+  position:absolute;z-index:3;top:50%;transform:translateY(-50%);
+  width:46px;height:54px;border:0;border-radius:9px;
+  display:grid;place-items:center;background:rgba(7,25,48,.78);
+  color:#fff;font:700 36px/1 Arial,sans-serif;cursor:pointer;
+  box-shadow:0 3px 12px #0003;transition:background .18s,transform .18s;
+}
+.lead-control:hover{background:#0755c9;transform:translateY(-50%) scale(1.05)}
+.lead-control:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.lead-prev{left:14px}
+.lead-next{right:14px}
+@media(max-width:520px){
+  .lead-control{width:36px;height:44px;font-size:29px}
+  .lead-prev{left:8px}
+  .lead-next{right:8px}
+}
+
 .lead-layout{display:block}
 .lead-side{display:none!important}
 .lead-main{display:block;width:100%;min-height:440px}
@@ -794,14 +812,33 @@ async function initializeLeadCarousel(){
       [shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];
     }
     let index = 0;
+    const renderCurrent = () => {
+      host.innerHTML = `<div class="lead-carousel">${leadCard(shuffled[index], true)}
+        <button class="lead-control lead-prev" type="button" aria-label="Notícia anterior" title="Notícia anterior">‹</button>
+        <button class="lead-control lead-next" type="button" aria-label="Próxima notícia" title="Próxima notícia">›</button>
+      </div>`;
+    };
     const showNext = () => {
-      host.innerHTML = leadCard(shuffled[index], true);
       index = (index + 1) % shuffled.length;
+      renderCurrent();
+    };
+    const showPrevious = () => {
+      index = (index - 1 + shuffled.length) % shuffled.length;
+      renderCurrent();
     };
     if(window.mozLeadRotation) clearInterval(window.mozLeadRotation);
-    showNext();
+    renderCurrent();
+    host.onclick = event => {
+      if(event.target.closest(".lead-next")){
+        event.preventDefault();
+        showNext();
+      }else if(event.target.closest(".lead-prev")){
+        event.preventDefault();
+        showPrevious();
+      }
+    };
     if(shuffled.length > 1){
-      window.mozLeadRotation = setInterval(showNext, 5000);
+      window.mozLeadRotation = setInterval(showNext, 10000);
     }
   }catch(error){
     console.error("Destaque editorial:", error);
@@ -839,16 +876,6 @@ async function loadHome(){
         "Ainda não existem publicações nesta categoria."
       );
       return;
-    }
-
-    const leadStories = articles.filter(item => item && item.slug);
-    if(leadStories.length){
-      // A API já devolve as notícias por data decrescente: a primeira é a mais recente.
-      // Mantém o destaque alinhado com a imagem antecipada no HTML inicial pelo Worker.
-      if(window.mozLeadRotation) clearInterval(window.mozLeadRotation);
-      $("leadNews").innerHTML = leadCard(leadStories[0], true);
-    }else{
-      $("leadNews").innerHTML = '<div class="empty">As notícias em destaque serão apresentadas aqui.</div>';
     }
 
     showCards(
