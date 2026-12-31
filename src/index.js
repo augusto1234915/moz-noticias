@@ -779,19 +779,16 @@ async function renderHomePage(request, env, html) {
       "</div></div></a></article>";
   };
 
-  const lead = articles[0];
+  // O destaque escolhe uma publicação fora das 12 notícias mais recentes,
+  // evitando repetir a grelha "Últimas Notícias" sempre que há arquivo suficiente.
+  const leadPool = articles.length > 12 ? articles.slice(12) : articles;
+  const lead = leadPool.length ? leadPool[Math.floor(Math.random() * leadPool.length)] : null;
   let leadMarkup = "";
   if (lead) {
-    leadMarkup += "<a class=\"lead-main\" href=\"" + articlePermalink(lead, origin) +
+    leadMarkup = "<a class=\"lead-main\" href=\"" + articlePermalink(lead, origin) +
       "\" aria-label=\"Ler: " + escapeHTML(lead.title) + "\">" + imageMarkup(lead, true) +
       "<div class=\"lead-copy\"><span class=\"lead-kicker\">EM DESTAQUE</span><h1>" +
-      escapeHTML(lead.title) + "</h1></div></a>";
-    for (const article of articles.slice(1, 3)) {
-      leadMarkup += "<a class=\"lead-small\" href=\"" + articlePermalink(article, origin) + "\">" +
-        imageMarkup(article) + "<div class=\"lead-small-copy\"><span class=\"category\">" +
-        escapeHTML(article.category || "Notícias") + "</span><h2>" + escapeHTML(article.title) +
-        "</h2><time>" + escapeHTML(formatPublicDate(article.published_at)) + "</time></div></a>";
-    }
+      escapeHTML(lead.title) + "</h1><p>" + escapeHTML(lead.summary || "") + "</p></div></a>";
     if (lead.image_url && /^https:\/\//i.test(lead.image_url)) {
       const preloadTag = "<link rel=\"preload\" as=\"image\" href=\"" +
         escapeHTML(lead.image_url) + "\" fetchpriority=\"high\">\n";
