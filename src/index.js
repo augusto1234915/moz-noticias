@@ -551,6 +551,7 @@ async function siteTemplate(request, env) {
 
 function injectSeo(html, { title, description, canonical, image, type = "website", jsonLd = null }) {
   const tags = [
+    '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3299406928386892" crossorigin="anonymous"><\/script>',
     `<link rel="canonical" href="${escapeHTML(canonical)}">`,
     `<meta name="robots" content="max-image-preview:large">`,
     `<meta property="og:type" content="${escapeHTML(type)}">`,
