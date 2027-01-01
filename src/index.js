@@ -372,7 +372,7 @@ async function prepareJobPostingDetails(env, categoryId, data) {
       return { error: "Os endereços da entidade recrutadora e da candidatura devem começar por https://." };
     }
   }
-  const isValidEmail = value => !value || /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value);
+  const isValidEmail = value => !value || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
   if (!isValidEmail(details.hiring_organization_email) || !isValidEmail(details.application_email)) {
     return { error: "Indica um endereço de e-mail válido nos campos de contacto." };
   }
