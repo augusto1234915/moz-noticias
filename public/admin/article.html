@@ -288,6 +288,10 @@ input:focus,textarea:focus,select:focus{outline:3px solid #0755c91a;border-color
           <label for="hiring_organization_url">Site oficial da entidade (opcional)</label>
           <input type="url" id="hiring_organization_url" placeholder="https://...">
         </div>
+        <div class="field">
+          <label for="hiring_organization_email">E-mail oficial da entidade (opcional)</label>
+          <input type="email" id="hiring_organization_email" maxlength="254" placeholder="Ex.: contacto@entidade.org">
+        </div>
         <div class="grid">
           <div class="field">
             <label for="date_posted">Data original do anúncio</label>
@@ -316,6 +320,11 @@ input:focus,textarea:focus,select:focus{outline:3px solid #0755c91a;border-color
         <div class="field">
           <label for="application_url">Link oficial para candidatura (opcional)</label>
           <input type="url" id="application_url" placeholder="https://...">
+        </div>
+        <div class="field">
+          <label for="application_email">E-mail para candidatura (opcional)</label>
+          <input type="email" id="application_email" maxlength="254" placeholder="Ex.: recrutamento@entidade.org">
+          <div class="help">Preenche quando o anúncio indicar candidatura por correio electrónico.</div>
         </div>
         <div class="field">
           <label for="employment_type">Tipo de emprego (opcional)</label>
@@ -517,12 +526,14 @@ async function loadArticle() {
   document.getElementById("job_title").value = originalArticle.job_title || "";
   document.getElementById("hiring_organization").value = originalArticle.hiring_organization || "";
   document.getElementById("hiring_organization_url").value = originalArticle.hiring_organization_url || "";
+  document.getElementById("hiring_organization_email").value = originalArticle.hiring_organization_email || "";
   document.getElementById("date_posted").value = originalArticle.date_posted || "";
   document.getElementById("valid_through").value = originalArticle.valid_through || "";
   document.getElementById("job_location").value = originalArticle.job_location || "";
   document.getElementById("job_region").value = originalArticle.job_region || "";
   document.getElementById("job_country").value = originalArticle.job_country || "";
   document.getElementById("application_url").value = originalArticle.application_url || "";
+  document.getElementById("application_email").value = originalArticle.application_email || "";
   document.getElementById("employment_type").value = originalArticle.employment_type || "";
   updateJobFieldsVisibility();
 
@@ -831,12 +842,14 @@ form.addEventListener("submit", async event => {
     job_title: document.getElementById("job_title").value.trim(),
     hiring_organization: document.getElementById("hiring_organization").value.trim(),
     hiring_organization_url: document.getElementById("hiring_organization_url").value.trim(),
+    hiring_organization_email: document.getElementById("hiring_organization_email").value.trim(),
     date_posted: document.getElementById("date_posted").value,
     valid_through: document.getElementById("valid_through").value,
     job_location: document.getElementById("job_location").value.trim(),
     job_region: document.getElementById("job_region").value.trim(),
     job_country: document.getElementById("job_country").value.trim().toUpperCase(),
     application_url: document.getElementById("application_url").value.trim(),
+    application_email: document.getElementById("application_email").value.trim(),
     employment_type: document.getElementById("employment_type").value,
     author: document.getElementById("author").value.trim() || "Eliseu Raimundo",
     image_url: uploadedImageUrl,
