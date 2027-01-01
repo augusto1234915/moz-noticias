@@ -316,16 +316,28 @@ async function ensureJobPostingTable(env) {
     job_title TEXT,
     hiring_organization TEXT,
     hiring_organization_url TEXT,
+    hiring_organization_email TEXT,
     date_posted TEXT,
     valid_through TEXT,
     job_location TEXT,
     job_region TEXT,
     job_country TEXT,
     application_url TEXT,
+    application_email TEXT,
     employment_type TEXT,
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY(article_id) REFERENCES articles(id) ON DELETE CASCADE
   )`).run();
+
+  // Add the optional email columns to existing JobPosting tables.
+  const columns = await env.DB.prepare("PRAGMA table_info(article_job_details)").all();
+  const columnNames = new Set((columns.results || []).map(column => column.name));
+  if (!columnNames.has("hiring_organization_email")) {
+    await env.DB.prepare("ALTER TABLE article_job_details ADD COLUMN hiring_organization_email TEXT").run();
+  }
+  if (!columnNames.has("application_email")) {
+    await env.DB.prepare("ALTER TABLE article_job_details ADD COLUMN application_email TEXT").run();
+  }
 }
 
 function isJobPostingCategory(category) {
@@ -344,12 +356,14 @@ async function prepareJobPostingDetails(env, categoryId, data) {
     job_title: String(data.job_title || "").trim().slice(0, 180),
     hiring_organization: String(data.hiring_organization || "").trim().slice(0, 180),
     hiring_organization_url: String(data.hiring_organization_url || "").trim(),
+    hiring_organization_email: String(data.hiring_organization_email || "").trim().slice(0, 254),
     date_posted: String(data.date_posted || "").trim(),
     valid_through: String(data.valid_through || "").trim(),
     job_location: String(data.job_location || "").trim().slice(0, 120),
     job_region: String(data.job_region || "").trim().slice(0, 120),
     job_country: String(data.job_country || "").trim().toUpperCase(),
     application_url: String(data.application_url || "").trim(),
+    application_email: String(data.application_email || "").trim().slice(0, 254),
     employment_type: String(data.employment_type || "").trim().toUpperCase()
   };
 
@@ -357,6 +371,10 @@ async function prepareJobPostingDetails(env, categoryId, data) {
     if (details[key] && !/^https:\/\/[^\s]+$/i.test(details[key])) {
       return { error: "Os endereços da entidade recrutadora e da candidatura devem começar por https://." };
     }
+  }
+  const isValidEmail = value => !value || /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value);
+  if (!isValidEmail(details.hiring_organization_email) || !isValidEmail(details.application_email)) {
+    return { error: "Indica um endereço de e-mail válido nos campos de contacto." };
   }
   const isValidIsoDate = value => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -394,24 +412,27 @@ async function saveJobPostingDetails(env, articleId, prepared) {
     return;
   }
   await env.DB.prepare(`INSERT INTO article_job_details
-    (article_id, job_title, hiring_organization, hiring_organization_url, date_posted, valid_through, job_location, job_region, job_country, application_url, employment_type)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    (article_id, job_title, hiring_organization, hiring_organization_url, hiring_organization_email, date_posted, valid_through, job_location, job_region, job_country, application_url, application_email, employment_type)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(article_id) DO UPDATE SET
       job_title = excluded.job_title,
       hiring_organization = excluded.hiring_organization,
       hiring_organization_url = excluded.hiring_organization_url,
+      hiring_organization_email = excluded.hiring_organization_email,
       date_posted = excluded.date_posted,
       valid_through = excluded.valid_through,
       job_location = excluded.job_location,
       job_region = excluded.job_region,
       job_country = excluded.job_country,
       application_url = excluded.application_url,
+      application_email = excluded.application_email,
       employment_type = excluded.employment_type,
       updated_at = CURRENT_TIMESTAMP`).bind(
         articleId, d.job_title || null, d.hiring_organization || null,
-        d.hiring_organization_url || null, d.date_posted || null,
-        d.valid_through || null, d.job_location || null, d.job_region || null,
-        d.job_country || null, d.application_url || null, d.employment_type || null
+        d.hiring_organization_url || null, d.hiring_organization_email || null,
+        d.date_posted || null, d.valid_through || null, d.job_location || null, d.job_region || null,
+        d.job_country || null, d.application_url || null, d.application_email || null,
+        d.employment_type || null
       ).run();
 }
 
@@ -457,7 +478,8 @@ function buildJobPosting(article, details, canonical) {
     hiringOrganization: {
       "@type": "Organization",
       name: details.hiring_organization,
-      ...(details.hiring_organization_url ? { sameAs: details.hiring_organization_url } : {})
+      ...(details.hiring_organization_url ? { sameAs: details.hiring_organization_url } : {}),
+      ...(details.hiring_organization_email ? { email: details.hiring_organization_email } : {})
     },
     jobLocation: {
       "@type": "Place",
@@ -1334,8 +1356,8 @@ async function adminRouter(request, env, url) {
     const result = await env.DB.prepare(`
       SELECT a.*, c.name AS category, x.related_url,
              j.job_title, j.hiring_organization, j.hiring_organization_url,
-             j.date_posted, j.valid_through, j.job_location, j.job_region,
-             j.job_country, j.application_url, j.employment_type
+             j.hiring_organization_email, j.date_posted, j.valid_through, j.job_location, j.job_region,
+             j.job_country, j.application_url, j.application_email, j.employment_type
       FROM articles a
       LEFT JOIN categories c ON a.category_id = c.id
       LEFT JOIN article_extras x ON x.article_id = a.id
