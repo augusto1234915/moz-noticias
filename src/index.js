@@ -377,16 +377,18 @@ async function prepareJobPostingDetails(env, categoryId, data) {
     return { error: "Indica um endereço de e-mail válido nos campos de contacto." };
   }
   const isValidIsoDate = value => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
     const parsed = new Date(value + "T00:00:00Z");
     return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
   };
-  for (const key of ["date_posted", "valid_through"]) {
-    if (details[key] && !isValidIsoDate(details[key])) {
-      return { error: "As datas da vaga devem estar no formato AAAA-MM-DD e corresponder a datas reais." };
-    }
+  const isValidIsoDateTime = value => /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2})?(?:Z|[+-]\\d{2}:\\d{2})$/.test(value) && Number.isFinite(Date.parse(value));
+  if (details.date_posted && !isValidIsoDate(details.date_posted)) {
+    return { error: "A data original do anúncio deve estar no formato AAAA-MM-DD." };
   }
-  if (details.date_posted && details.valid_through && details.valid_through < details.date_posted) {
+  if (details.valid_through && !isValidIsoDate(details.valid_through) && !isValidIsoDateTime(details.valid_through)) {
+    return { error: "O prazo deve ser uma data AAAA-MM-DD ou uma data e hora ISO 8601." };
+  }
+  if (details.date_posted && details.valid_through && details.valid_through.slice(0, 10) < details.date_posted) {
     return { error: "O prazo de candidatura não pode ser anterior à data de publicação da vaga." };
   }
   if (details.job_country && !/^[A-Z]{2}$/.test(details.job_country)) {
@@ -452,9 +454,9 @@ function buildJobPosting(article, details, canonical) {
   };
   if (!isValidIsoDate(details.date_posted) || details.date_posted > today) return null;
   if (details.valid_through && (
-      !isValidIsoDate(details.valid_through) ||
-      details.valid_through < today ||
-      details.valid_through < details.date_posted
+      !Number.isFinite(Date.parse(details.valid_through)) ||
+      details.valid_through.slice(0, 10) < today ||
+      details.valid_through.slice(0, 10) < details.date_posted
   )) return null;
   if (!/^[A-Z]{2}$/.test(details.job_country)) return null;
 
@@ -492,7 +494,7 @@ function buildJobPosting(article, details, canonical) {
     },
     url: canonical
   };
-  if (details.valid_through) jobPosting.validThrough = details.valid_through + "T23:59:59Z";
+  if (details.valid_through) jobPosting.validThrough = /^\\d{4}-\\d{2}-\\d{2}$/.test(details.valid_through) ? details.valid_through + "T23:59:59Z" : details.valid_through;
   if (details.employment_type) jobPosting.employmentType = details.employment_type;
   return jobPosting;
 }
