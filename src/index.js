@@ -1254,6 +1254,58 @@ async function adminRouter(request, env, url) {
   await ensureScheduledPublishingTable(env);
 
 
+
+  // Geração idempotente das páginas individuais do concurso INS 2026/2027.
+  if (path === "/api/admin/jobs/ins-2027" && method === "POST") {
+    const category = await env.DB.prepare("SELECT id FROM categories WHERE slug = 'emprego' OR name = 'Emprego' LIMIT 1").first();
+    if (!category) return json({ success: false, error: "A categoria Emprego não foi encontrada." }, 400);
+    await ensureJobPostingTable(env);
+    const vacancies = [
+      ["Especialista em Inteligência Epidemiológica",1,12,"Mestrado em Epidemiologia, Saúde Pública ou área equiparada; mais de cinco anos de experiência em análise de dados epidemiológicos, produção de relatórios e mobilização de fundos; domínio de inglês."],
+      ["Desenhador Gráfico",1,12,"Licenciatura em Design Gráfico, Comunicação Visual, Marketing ou equivalente; mais de três anos de experiência em temas relacionados com saúde pública."],
+      ["Epidemiologista Sénior",1,12,"Mestrado ou doutoramento em Epidemiologia, Saúde Pública ou equivalente; mínimo de oito anos em vigilância, inteligência epidemiológica, gestão de alertas ou resposta a emergências; inglês; pelo menos três publicações científicas como primeiro autor na PubMed, Web of Science ou Scopus; experiência em análise de dados, determinantes sociais da saúde e coordenação de relatórios técnico-científicos e notas de política."],
+      ["Especialista em Bioestatística e Modelação Epidemiológica",2,12,"Mestrado em Bioestatística, Estatística, Epidemiologia, Demografia, Saúde Pública Quantitativa, Matemática Aplicada ou área relacionada. Doutoramento na área é vantagem. Mais de cinco anos de experiência em dados quantitativos de saúde, incluindo pelo menos três anos em inquéritos populacionais com amostragem probabilística."],
+      ["Assistente Administrativo",2,12,"Nível médio ou formação técnico-profissional; pelo menos quatro anos de experiência comprovada em trabalho administrativo num laboratório de saúde pública."],
+      ["Oficial de Ciência de Comunicação em Saúde",1,12,"Licenciatura em Ciência da Informação, Biblioteconomia, Documentação, Gestão da Informação ou área relacionada; mais de três anos de experiência em gestão de informação/documentos, bibliotecas ou repositórios digitais; inglês."],
+      ["Técnico de Vigilância em Saúde",1,12,"Licenciatura em Audiovisual, Comunicação, Multimédia, Jornalismo ou área relacionada; formação complementar em produção audiovisual, fotografia ou design gráfico é preferencial; mais de três anos de experiência com Adobe Creative Cloud, incluindo Illustrator, Photoshop, InDesign, Premiere Pro e After Effects. O título e os requisitos são reproduzidos conforme o aviso; confirmar os Termos de Referência."],
+      ["Médico Coordenador",1,12,"Mestrado ou doutoramento em Medicina ou Ciências da Saúde; sete anos de experiência em investigação e preparação/submissão de propostas de financiamento a doadores nacionais e internacionais; fluência em inglês."],
+      ["Especialista de Saúde Digital",1,12,"Licenciatura em Ciência da Computação, Engenharia Informática ou área relacionada, com especialização em Inteligência Artificial ou Ciência de Dados; mínimo de cinco anos no desenvolvimento de soluções de IA, aprendizagem automática ou Ciência de Dados."],
+      ["Gestor de Cupons",2,7,"Licenciatura em Estatística, Ciências da Saúde ou área relacionada; três anos de experiência na gestão e distribuição de convites em processos RDS."],
+      ["Supervisor",2,8,"Licenciatura em Saúde Pública, Ciências Sociais ou área relacionada; mais de três anos de experiência na supervisão de actividades de campo em inquéritos ou estudos de saúde pública."],
+      ["Recepcionista",2,7,"Licenciatura em Relações Públicas, Secretariado ou área relacionada; mais de três anos de experiência em atendimento ao público e recepção."],
+      ["Agente de Limpeza",2,7,"Nível médio de escolaridade; mais de três anos de experiência comprovada em limpeza de edifícios."],
+      ["Enfermeiro",4,7,"Licenciatura em Enfermagem; mais de três anos de experiência em aconselhamento e testagem de HIV e outras infecções sexualmente transmissíveis."],
+      ["Transcritor",2,2,"Licenciatura em Ciências Sociais, Linguística ou área relacionada; mais de três anos de experiência na transcrição de entrevistas, grupos focais ou gravações áudio; conhecimento de línguas locais."],
+      ["Agente Comunitário",4,8,"Ensino secundário concluído ou experiência comprovada de trabalho comunitário; o aviso dá prioridade à experiência com populações-chave."],
+      ["Inquiridor",6,6,"Licenciatura em Ciências Sociais ou área relacionada, ou mais de dois anos de experiência em recolha de dados, entrevistas, inquéritos comunitários ou saúde pública."],
+      ["Coordenador de Monitoria e Avaliação",1,12,"Licenciatura em Saúde Pública, Ciências Médicas ou área relacionada; mais de cinco anos de experiência na coordenação de quadros lógicos, relatórios narrativos/estatísticos e análise de indicadores; inglês."],
+      ["Estatístico",1,12,"Licenciatura em Estatística, Matemática ou área relacionada; cinco anos de experiência em análise estatística e desenvolvimento/validação de modelos avançados, incluindo DLNM, GAM, GAMLSS, modelos hierárquicos, Bayesianos, espaciais e espaço-temporais."],
+      ["IA Generativa – Analista Inteligente de Dados",1,12,"Mestrado ou doutoramento em Engenharia Informática; cinco anos de experiência em arquitectura de dados, pipelines inteligentes, governação, segurança de IA e sistemas RAG complexos; duas publicações científicas como primeiro autor em IA, em revistas indexadas com revisão por pares; inglês."],
+      ["Especialista em Modelagem de Doenças",2,12,"Mestrado ou doutoramento em Bioestatística, Ciência de Dados, Epidemiologia Quantitativa ou área relacionada; pelo menos cinco anos em função semelhante; domínio avançado de R/Python, Stata, SAS ou ferramentas relevantes; duas publicações como primeiro autor em revistas indexadas com revisão por pares sobre modelação epidemiológica; inglês."],
+      ["Economista Sénior de Saúde",1,12,"Mestrado ou doutoramento em Economia da Saúde ou área relacionada; mais de cinco anos de experiência em análise económica na saúde; duas publicações como primeiro autor em revistas indexadas com revisão por pares em Economia da Saúde; inglês."],
+      ["Assistente de Pesquisa",2,12,"Licenciatura em Biologia, Nutrição ou Ciências Sociais."]
+    ];
+    const docs = "<h2>Documentos necessários</h2><ol><li>Requerimento dirigido ao Director-Geral do INS, com assinatura reconhecida.</li><li>Cópia autenticada do Bilhete de Identidade.</li><li>Cópia autenticada do certificado de habilitações académicas ou profissionais.</li><li>Curriculum Vitae com referências.</li></ol>";
+    const how = "<h2>Como candidatar-se</h2><p>Enviar um único ficheiro digitalizado, identificado com o nome da vaga, para <a href='mailto:recrutamento@ins.gov.mz'>recrutamento@ins.gov.mz</a>. O assunto do e-mail deve indicar a função a que se candidata.</p><p><strong>Prazo:</strong> 5 de Janeiro de 2027, às 15h30 (hora de Moçambique). A selecção compreende avaliação curricular e entrevista profissional.</p><p>Consultar os Termos de Referência e o calendário em <a href='https://ins.gov.mz/anuncios_publicos' target='_blank' rel='noopener noreferrer'>Anúncios Públicos do INS</a>.</p>";
+    const context = "<h2>Local de trabalho e condições</h2><p>O aviso indica Maputo como local de trabalho. O endereço do Instituto Nacional de Saúde é EN1, Bairro da Vila, Parcela n.º 3943, distrito de Marracuene, província de Maputo.</p><p>A remuneração, o horário semanal e o regime de tempo inteiro/parcial não são indicados no aviso consultado. A duração abaixo corresponde ao limite máximo indicado para a função.</p><p><a href='https://ins.gov.mz/wp-content/uploads/2026/12/1.Anuncio_INS_Vigilancia_Observatorio_.pdf' target='_blank' rel='noopener noreferrer'>Consultar o aviso oficial em PDF</a>.</p>";
+    const created = [], skipped = [];
+    for (const [role, openings, months, requirements] of vacancies) {
+      const slug = "ins-" + makeSlug(role) + "-2027";
+      const exists = await env.DB.prepare("SELECT id FROM articles WHERE slug = ? LIMIT 1").bind(slug).first();
+      if (exists) { skipped.push(slug); continue; }
+      const title = "INS abre " + openings + (openings === 1 ? " vaga" : " vagas") + " para " + role;
+      const summary = "O Instituto Nacional de Saúde recruta " + openings + (openings === 1 ? " profissional" : " profissionais") + " para " + role + ". Candidaturas até 5 de Janeiro de 2027.";
+      const content = "<p>O Instituto Nacional de Saúde (INS) abriu concurso para " + openings + (openings === 1 ? " vaga" : " vagas") + " de <strong>" + escapeHTML(role) + "</strong>, no âmbito do aviso de contratação datado de 18 de Dezembro de 2026.</p><h2>Requisitos da função</h2><p>" + escapeHTML(requirements) + "</p><h2>Número de vagas e duração do contrato</h2><p>O concurso disponibiliza " + openings + (openings === 1 ? " vaga" : " vagas") + ". A duração máxima indicada para esta função é de " + months + (months === 1 ? " mês" : " meses") + ".</p>" + docs + how + context;
+      const meta = "INS recruta " + role + ": " + openings + (openings === 1 ? " vaga" : " vagas") + ". Requisitos, documentos e candidatura até 5 de Janeiro de 2027.";
+      const inserted = await env.DB.prepare("INSERT INTO articles (title, slug, summary, content, image_url, category_id, author, status, meta_title, meta_description, published_at, scheduled_at) VALUES (?, ?, ?, ?, NULL, ?, 'Eliseu Raimundo', 'published', ?, ?, ?, NULL)")
+        .bind(title, slug, summary, content, category.id, title + " | MOZ NOTÍCIAS", meta, new Date().toISOString()).run();
+      await env.DB.prepare("INSERT INTO article_job_details (article_id, job_title, hiring_organization, hiring_organization_url, hiring_organization_email, date_posted, valid_through, job_location, job_region, job_country, application_url, application_email, employment_type) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, NULL, ?, NULL)")
+        .bind(inserted.meta.last_row_id, role, "Instituto Nacional de Saúde", "https://ins.gov.mz/", "2026-12-18", "2027-01-05T13:30:00Z", "Marracuene", "Maputo", "MZ", "recrutamento@ins.gov.mz").run();
+      created.push({ title, slug, openings });
+    }
+    return json({ success: true, created, skipped, totalCreated: created.length, totalOpenings: vacancies.reduce((sum, item) => sum + item[1], 0) });
+  }
+
   // Moderação de comentários, disponível apenas a administradores autenticados.
   if (path === "/api/admin/comments" && method === "GET") {
     const status = ["pending", "approved", "rejected", "all"].includes(url.searchParams.get("status")) ? url.searchParams.get("status") : "pending";
