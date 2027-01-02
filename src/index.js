@@ -377,11 +377,11 @@ async function prepareJobPostingDetails(env, categoryId, data) {
     return { error: "Indica um endereço de e-mail válido nos campos de contacto." };
   }
   const isValidIsoDate = value => {
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
     const parsed = new Date(value + "T00:00:00Z");
     return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
   };
-  const isValidIsoDateTime = value => /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2})?(?:Z|[+-]\\d{2}:\\d{2})$/.test(value) && Number.isFinite(Date.parse(value));
+  const isValidIsoDateTime = value => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:\d{2})$/.test(value) && Number.isFinite(Date.parse(value));
   if (details.date_posted && !isValidIsoDate(details.date_posted)) {
     return { error: "A data original do anúncio deve estar no formato AAAA-MM-DD." };
   }
@@ -494,7 +494,7 @@ function buildJobPosting(article, details, canonical) {
     },
     url: canonical
   };
-  if (details.valid_through) jobPosting.validThrough = /^\\d{4}-\\d{2}-\\d{2}$/.test(details.valid_through) ? details.valid_through + "T23:59:59Z" : details.valid_through;
+  if (details.valid_through) jobPosting.validThrough = /^\d{4}-\d{2}-\d{2}$/.test(details.valid_through) ? details.valid_through + "T23:59:59Z" : details.valid_through;
   if (details.employment_type) jobPosting.employmentType = details.employment_type;
   return jobPosting;
 }
@@ -1319,7 +1319,7 @@ async function adminRouter(request, env, url) {
     `).bind(...(status === "all" ? [] : [status])).all();
     return json({ success: true, comments: rows.results || [] });
   }
-  const commentAdminMatch = path.match(new RegExp("^/api/admin/comments/(\\d+)$"));
+  const commentAdminMatch = path.match(new RegExp("^/api/admin/comments/(\d+)$"));
   if (commentAdminMatch && method === "PATCH") {
     const data = await bodyJson(request);
     if (!["approved", "rejected"].includes(data?.status)) return json({ success: false, error: "Estado de moderação inválido." }, 400);
