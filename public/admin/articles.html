@@ -66,7 +66,7 @@ tbody tr:hover{background:#f8fbff}
  <section class="content">
   <div class="heading">
    <div><h1>Notícias</h1><div class="sub">Todas as publicações e rascunhos guardados na base de dados do portal.</div></div>
-   <a class="btn" href="/admin/article.html">＋ Nova notícia</a>
+   <div style="display:flex;gap:9px;flex-wrap:wrap"><button class="secondary" id="createInsJobs" type="button">Criar 23 páginas do INS</button><a class="btn" href="/admin/article.html">＋ Nova notícia</a></div>
   </div>
   <div class="stats">
    <div class="stat"><div class="stat-label">Total de notícias</div><div class="stat-value" id="totalCount">—</div></div>
@@ -159,6 +159,22 @@ search.addEventListener("input",render);
 categoryFilter.addEventListener("change",render);
 statusFilter.addEventListener("change",render);
 document.getElementById("refreshButton").addEventListener("click",load);
+
+document.getElementById("createInsJobs").addEventListener("click",async()=>{
+ if(!confirm("Criar e publicar 23 páginas individuais do concurso do INS, cada uma com os seus requisitos e dados JobPosting? Páginas já existentes serão preservadas."))return;
+ const button=document.getElementById("createInsJobs");
+ button.disabled=true;button.textContent="A criar páginas...";
+ try{
+  const response=await fetch("/api/admin/jobs/ins-2027",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:"{}"});
+  const data=await response.json().catch(()=>({}));
+  if(response.status===401||response.status===403){location.href="/admin/";return;}
+  if(!response.ok||!data.success)throw new Error(data.error||"Não foi possível criar as páginas.");
+  alert(data.totalCreated+" páginas criadas e publicadas. "+data.skipped.length+" já existiam e foram preservadas. Total de vagas abrangidas: "+data.totalOpenings+".");
+  await load();
+ }catch(error){alert(error.message);}
+ finally{button.disabled=false;button.textContent="Criar 23 páginas do INS";}
+});
+
 load();
 </script>
 </body>
